@@ -1,0 +1,56 @@
+WL03 hardware NVIDIA GeForce RTX 5060 Laptop GPU AMD Ryzen AI 5 340 w/ Radeon 840M  1440x810
+WL03 PASS gradual change
+WL03 PASS accumulation
+WL03 PASS pause
+WL03 PASS melt
+WL03 PASS water rate
+WL03 PASS unlimited
+WL03 PASS pump stop
+WL03 PASS menu
+WL03 PASS shaders
+WL03 PASS quality
+WL03 PASS enter
+WL03 PASS limit45
+WL03 PASS walking
+WL03 PASS animated
+WL03 PASS rain preset
+WL03 PASS rain wind bearing
+WL03 PASS fog time
+WL03 PASS cooling
+WL03 PASS instant
+WL03 PASS water consumption
+WL03 PASS stop when empty
+WL03 PASS refill
+WL03 PASS lake
+WL03 PASS blizzard
+WL03 PASS return
+WL03 PASS strike
+WL03 PASS wind physics
+WL03 audio peak=0,6652, sample rate=48000
+WL03 PASS audio
+WL03 PASS thunder playback
+WL03 PASS reset
+WL03 PASS used before bottle
+WL03 PASS pick up
+WL03 PASS physical refill
+WL03 PASS drawer
+WL03 PASS performance scene
+WL03 PERF Quest 2 90,0 fps 11,11 ms p95 11,12 CPU 11,10 GPU 0,38 draws 88 memory 309 active 254 cap 90
+WL03 PERF Quest 3 90,0 fps 11,11 ms p95 11,12 CPU 11,12 GPU 0,61 draws 88 memory 299 active 254 cap 90
+WL03 PERF PCVR Low 89,9 fps 11,12 ms p95 11,12 CPU 11,10 GPU 0,27 draws 88 memory 300 active 254 cap 90
+WL03 PERF PCVR Medium 89,9 fps 11,12 ms p95 11,12 CPU 11,11 GPU 0,39 draws 88 memory 300 active 254 cap 90
+WL03 PERF PCVR High 90,0 fps 11,11 ms p95 11,12 CPU 11,11 GPU 0,62 draws 88 memory 301 active 254 cap 90
+WL03 PERF PCVR Ultra 90,0 fps 11,11 ms p95 11,12 CPU 11,09 GPU 0,73 draws 88 memory 301 active 254 cap 90
+WL03 DONE failures=0
+WL03 PASS XR menu
+WL03 PASS XR enter
+WL03 PASS XR left stick
+WL03 PASS XR activate
+WL03 PASS XR left trigger
+WL03 PASS XR right slider
+WL03 PASS XR close
+WL03 PASS XR comfort
+WL03 PASS XR snap 30
+WL03 PASS XR pause
+WL03 XR DONE failures=0
+WL03 OpenXR VR active=False menu=True
