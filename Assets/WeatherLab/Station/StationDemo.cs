@@ -16,7 +16,7 @@ namespace WeatherLab.Station
         DesktopVisitor visitor;
         Camera view;
         Material material;
-        Material lakeMaterial;
+        Material lakeMaterial,cityMaterial;
         Camera mirror;
         RenderTexture reflection;
         float nextReflection;
@@ -49,7 +49,7 @@ namespace WeatherLab.Station
         float elapsed, simulationTime, nextDisplay;
         internal WeatherMast Mast {get; private set;}
         Material glass;
-        RoomSun daylight;
+        RoomSun daylight,cityLight;
         StationSound sound;
 
         void Awake()
@@ -90,7 +90,17 @@ namespace WeatherLab.Station
             lake=Group(transform,"Jezero",Vector3.zero);
             LakeView.Build(lake.transform,material,lakeMaterial,207);
             city=Group(transform,"Plzeň",Vector3.zero);
-            square=new Plzen(city.transform,material);
+            cityMaterial=new Material(material){enableInstancing=true};
+            cityMaterial.EnableKeyword("WL_CITY");
+            void CityMap(string slot,string name)=>cityMaterial.SetTexture(slot,Resources.Load<Texture2D>(name));
+            CityMap("_Setts","cobblestone_square_Diffuse");
+            CityMap("_SettNormals","cobblestone_square_nor_gl");
+            CityMap("_Masonry","sandstone_blocks_05_Diffuse");
+            CityMap("_MasonryNormals","sandstone_blocks_05_nor_gl");
+            CityMap("_Stucco","white_plaster_02_Diffuse");
+            CityMap("_Clay","clay_roof_tiles_02_Diffuse");
+            CityMap("_Slate","grey_roof_tiles_02_Diffuse");
+            square=new Plzen(city.transform,cityMaterial);
             SetCity(true);
             panel=new InstrumentPanel(desk,room,material,weather);
             bolt=CreateBolt();
@@ -124,7 +134,10 @@ namespace WeatherLab.Station
             weather.Lightning+=sound.Thunder;
             Physics.SyncTransforms();
             if(!Application.isMobilePlatform && !visitor.VR)
+            {
                 daylight=new RoomSun(transform,material,lake.transform,city.transform);
+                cityLight=new RoomSun(city.transform,cityMaterial,null,city.transform,square.Casters);
+            }
             ApplyWeather();
             if(capturing) StartCoroutine(CaptureTour());
         }
@@ -209,6 +222,7 @@ namespace WeatherLab.Station
             Shader.SetGlobalVector("_Climate",new Vector4(weather.Daylight,weather.Sunset,weather.Extinction,weather.Rain));
             Shader.SetGlobalVector("_Solar",new Vector4(sun.x,sun.y,sun.z,weather.Flash));
             daylight?.Update(sun,detail,capturing);
+            if(City)cityLight?.Update(sun,detail,capturing);
             Shader.SetGlobalVector("_Breeze",new Vector4(weather.Wind,weather.Wetness,weather.Hour,simulationTime));
             Shader.SetGlobalVector("_WeatherExtra",new Vector4(weather.Clouds,weather.Snow,weather.Snowpack,Mathf.Sin(weather.Bearing*Mathf.Deg2Rad)));
             Shader.SetGlobalVector("_Station",new Vector4(visitor.TabletOpen?1:0,weather.Storm?1:0,weather.Water,weather.UseTank?1:0));
@@ -228,6 +242,8 @@ namespace WeatherLab.Station
             weather.Reset();
             yield return Capture("Interier",V(4.5f,1.62f,-5.7f),5,-29,66);
             yield return Capture("Plzen",V(-3.3f,1.66f,-3.64f),4,28,64);
+            yield return Capture("Katedrala",V(0,1.67f,5.28f),-1,-9,36);
+            yield return Capture("Nadhled",V(75,182,-9),50,-31,47);
             yield return Capture("Vzorky",V(-3.48f,1.54f,-1.69f),13,38,57);
             SetCity(false);
             yield return Capture("Stanice",V(0,1.75f,-3.96f),4,0,62);
@@ -289,6 +305,8 @@ namespace WeatherLab.Station
         void OnDestroy()
         {
             daylight?.Dispose();
+            cityLight?.Dispose();
+            Destroy(cityMaterial);
             if(pipeline && !Application.isEditor) pipeline.renderScale=oldScale;
             Metrics?.Dispose();
             sound?.Dispose();

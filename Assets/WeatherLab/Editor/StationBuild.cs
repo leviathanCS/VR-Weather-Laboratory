@@ -56,7 +56,7 @@ namespace WeatherLab.Editor
                 if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
                 if (!Application.isBatchMode) EditorSceneManager.CloseScene(scene,true);
             }
-            string folder = Environment.GetEnvironmentVariable("WEATHERLAB_BUILD") ?? "Builds/v0.4.0/Desktop";
+            string folder = Environment.GetEnvironmentVariable("WEATHERLAB_BUILD") ?? "Builds/v0.5.0/Desktop";
             Directory.CreateDirectory(folder);
             var xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
             bool original = xr != null && xr.InitManagerOnStart;
@@ -72,7 +72,7 @@ namespace WeatherLab.Editor
                 if (manager != null && !manager.TrySetLoaders(new List<XRLoader>()))
                     throw new InvalidOperationException("Failed to prepare desktop XR settings.");
                 PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
-                PlayerSettings.bundleVersion = "0.4.0";
+                PlayerSettings.bundleVersion = "0.5.0";
                 PlayerSettings.defaultScreenWidth = 1440;
                 PlayerSettings.defaultScreenHeight = 810;
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {

@@ -1,0 +1,102 @@
+Weather Lab VR 0.5.0 • Windows x64 • 23. 12. 2026
+Unity 6000.3.31f1, Direct3D 11, bez fyzického headsetu.
+Vybrané řádky z protokolů sestavení a testů. GPU 0,00 označuje nedostupné měření.
+Profily Quest byly spuštěny na notebooku.
+
+build.log
+Build Finished, Result: Success.
+
+photos.log
+Window shadow depth 1536 • 15 casters
+City shadow depth 2048 • 29 casters
+Captured Namesti, visibility 3556, time 16,25, flash 0
+Captured Doprava, visibility 3556, time 16,25, flash 0
+Captured OdOkna, visibility 3556, time 16,25, flash 0
+Captured DestNaNamesti, visibility 983, time 16,25, flash 0
+Captured Interier, visibility 3556, time 16,25, flash 0
+Captured Plzen, visibility 3556, time 16,25, flash 0
+Captured Katedrala, visibility 3556, time 16,25, flash 0
+Captured Nadhled, visibility 3556, time 16,25, flash 0
+Captured Vzorky, visibility 3556, time 16,25, flash 0
+Captured Stanice, visibility 3556, time 16,25, flash 0
+Captured Laborator, visibility 3556, time 16,25, flash 0
+Captured Pult, visibility 3556, time 16,25, flash 0
+Captured Jezero, visibility 3556, time 16,25, flash 0
+Captured Vecer, visibility 3556, time 17,60, flash 0
+Captured Dest, visibility 187, time 14,00, flash 0
+Captured Bourka, visibility 551, time 14,00, flash 1
+Captured Noc, visibility 3556, time 22,00, flash 0
+Captured Hvezdy, visibility 3556, time 22,00, flash 0
+Station capture complete
+
+final-qa.log
+WL03 offscreen 1440x810
+WL03 hardware NVIDIA GeForce RTX 5060 Laptop GPU AMD Ryzen AI 5 340 w/ Radeon 840M  1440x810
+WL03 PASS gradual change
+WL03 PASS accumulation
+WL03 PASS pause
+WL03 PASS melt
+WL03 PASS water rate
+WL03 PASS unlimited
+WL03 PASS pump stop
+WL03 PASS menu
+WL03 PASS shaders
+WL03 PASS quality
+Window shadow depth 1536 • 15 casters
+City shadow depth 2048 • 29 casters
+WL03 PASS enter
+WL03 PASS limit45
+WL03 PASS square geometry
+WL03 PASS rush hour
+WL03 PASS world labels
+WL03 PASS walking
+WL03 PASS animated
+WL03 PASS rain preset
+WL03 PASS rain wind bearing
+WL03 PASS umbrellas
+WL03 PASS fog time
+WL03 PASS cooling
+WL03 PASS instant
+WL03 PASS water consumption
+WL03 PASS stop when empty
+WL03 PASS refill
+WL03 PASS lake
+WL03 PASS blizzard
+WL03 PASS return
+WL03 PASS strike
+WL03 PASS wind physics
+WL03 audio peak=0,5677, sample rate=48000
+WL03 PASS audio
+WL03 PASS thunder playback
+WL03 PASS night traffic
+WL03 PASS reset
+WL03 PASS used before bottle
+WL03 PASS pick up
+WL03 PASS physical refill
+WL03 PASS drawer
+WL03 PASS performance scene
+WL03 PERF Quest 2 90,0 fps 11,11 ms p95 11,11 CPU 11,11 GPU 0,00 draws 103 memory 335 active 260 cap 90
+WL03 PERF Quest 3 90,0 fps 11,11 ms p95 11,11 CPU 11,11 GPU 0,00 draws 104 memory 335 active 263 cap 90
+WL03 PERF PCVR Low 89,9 fps 11,12 ms p95 11,11 CPU 11,11 GPU 0,00 draws 145 memory 336 active 302 cap 90
+Window shadow depth 1024 • 15 casters
+City shadow depth 1536 • 29 casters
+WL03 PERF PCVR Medium 90,0 fps 11,11 ms p95 11,11 CPU 11,12 GPU 0,00 draws 148 memory 337 active 305 cap 90
+Window shadow depth 1536 • 15 casters
+City shadow depth 2048 • 29 casters
+WL03 PERF PCVR High 90,0 fps 11,11 ms p95 11,11 CPU 11,11 GPU 0,00 draws 148 memory 338 active 305 cap 90
+WL03 PERF PCVR Ultra 90,0 fps 11,11 ms p95 11,11 CPU 11,12 GPU 0,00 draws 148 memory 338 active 305 cap 90
+WL03 DONE failures=0
+
+final-xr.log
+WL03 offscreen 1440x810
+WL03 PASS XR menu
+WL03 PASS XR enter
+WL03 PASS XR left stick
+WL03 PASS XR activate
+WL03 PASS XR left trigger
+WL03 PASS XR right slider
+WL03 PASS XR close
+WL03 PASS XR comfort
+WL03 PASS XR snap 30
+WL03 PASS XR pause
+WL03 XR DONE failures=0

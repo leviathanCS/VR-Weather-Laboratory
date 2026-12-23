@@ -2,6 +2,16 @@
 
 Přehled zachycuje postupné změny školního projektu. Čísla verzí označují sestavení hry. Historické etapy mají vlastní podklady i tam, kde nevznikl samostatný commit.
 
+## 0.5.0 • Detailnější mapa Plzně pro Windows
+
+[Spuštění, srovnání map a popis úprav](Docs/Version050.md) · [Výsledky kontrol](Docs/Version050-QA.txt)
+
+- Windows x64 prošlo 40 kontrolami hry a 10 kontrolami simulovaných vstupů VR. Testy na fyzických headsetech zatím neproběhly.
+- Rozšířená zástavba, nový povrch náměstí, omítky, pálené a břidlicové krytiny, podrobnější katedrála a výlohy s markýzami.
+- Zahrádky, tržnice, zeleň, tramvajové vedení a odlehčené modely historických lamp a stromů. [Původ materiálů a způsob převodu](Docs/ThirdPartyAssets.md).
+- Samostatná mapa stínů podle geometrie města pro Windows bez headsetu od profilu PCVR Medium. Na mobilních zařízeních se stále používá levnější varianta osvětlení, stromů a lamp.
+- Zdroje nových detailů jsou v `SquareDetails.cs` a `Resources/CityLighting.hlsl`. Nástroje pro přípravu dat jsou v `Tools`.
+
 ## 0.4.0 • Laboratoř a náměstí Republiky
 
 - **Ovládání** – nové hlavní menu, světlý tablet, čtyři horní záložky a posuvníky pro myš a VR ovladače. Diagnostika je v nastavení. Zachovali jsme graf dohlednosti, kompas a rychlé scénáře.

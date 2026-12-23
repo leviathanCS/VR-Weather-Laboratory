@@ -6,6 +6,13 @@ Shader "WeatherLab/Observatory"
         _ParquetARM("Parquet ARM",2D)="white" {}
         _ParquetNormal("Parquet normals",2D)="gray" {}
         _Veneer("Oak veneer",2D)="white" {}
+        _Setts("Paving",2D)="gray" {}
+        _SettNormals("Paving normals",2D)="gray" {}
+        _Masonry("Sandstone",2D)="gray" {}
+        _MasonryNormals("Sandstone normals",2D)="gray" {}
+        _Stucco("Stucco",2D)="white" {}
+        _Clay("Terracotta",2D)="gray" {}
+        _Slate("Slate",2D)="gray" {}
         _ARM("Occlusion Roughness Metal",2D)="white" {}
         _NormalGL("Normal",2D)="gray" {}
         _Noise("Noise", 2D) = "gray" {}
@@ -21,6 +28,7 @@ Shader "WeatherLab/Observatory"
             Cull Off
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_local _ WL_CITY
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -141,6 +149,9 @@ Shader "WeatherLab/Observatory"
                 float2 delta=max(abs(p)-halfSize,0);
                 return exp(-length(delta)/radius);
             }
+            #if defined(WL_CITY)
+            #include "CityLighting.hlsl"
+            #endif
             float4 frag(Varyings i):SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
@@ -184,6 +195,9 @@ Shader "WeatherLab/Observatory"
                     c*=1-.23*rain;
                     c+=flash*.095;
                 }
+                #if defined(WL_CITY)
+                else c=shadeCity(p,n,rd,c,t,dist);
+                #else
                 else if (t==2 || t==4)
                 {
                     if(t==2 && p.z<4.4 && c.g>.65 && c.b>.72)
@@ -338,6 +352,7 @@ Shader "WeatherLab/Observatory"
                     c=min(c,.75)+excess/(1+excess*3.4);
                     c+=flash*fromWindow*.16;
                 }
+                #endif
                 if (_Climate.w>0 && GetCameraPositionWS().y>0 && (t==3 || t==4 || t==8 || t==9 || t>=11))
                 {
                     // Project precipitation onto a world-space layer so both eyes see consistent depth.

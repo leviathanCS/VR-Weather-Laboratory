@@ -46,17 +46,22 @@ landmarks=[]
 for fn in glob.glob('shapes/**/*Plochy.shp',recursive=True):
  if 'objekty' in fn:continue
  a=shp.Reader(fn)
- for rec in a.iterShapeRecords(bbox=(-822697,-1069880,-822110,-1069380)):
+ for rec in a.iterShapeRecords(bbox=(-822879,-1070020,-821935,-1069190)):
   s=rec.shape
   layer,bid=rec.record[:2]
   if not bid or layer=='Zakladova_deska':continue
   p=world(complex(s.points[0][0]+822420,s.points[0][1]+1069694))
-  if p.imag < -18 or abs(p.real)>233 or p.imag>357:continue
+  if p.imag < -24 or p.real < -390 or p.real>270 or p.imag>411:continue
   church=bid.endswith('100681')
   if not church and (p.imag>242 or abs(p.real)>140) and layer.startswith(('Vikyr','Komin','Nadstavba')):continue
   seed=int(bid[-6:])
   roof='stresni' in layer or (church and min(s.z)>366)
   color=(0x41605f if roof else 0xc3ac8b) if church else (roofs[seed%6] if roof else colors[seed%9])
+  # Surface IDs are shared with CityLighting.hlsl. Tint is independent of material.
+  kind=16 if church else 17
+  if roof:
+   kind=18 if church or seed%6==3 else 8
+   if church:color=0x508079 if min(s.z)>366 else 0x525569
   points=[world(complex(x+822420,z+1069694)) for x,z in s.points]
   v=np.array([(p.real,h-312.1,p.imag) for p,h in zip(points,s.z)],dtype=float)
   if church:landmarks.append(v)
@@ -67,7 +72,7 @@ for fn in glob.glob('shapes/**/*Plochy.shp',recursive=True):
   if np.linalg.norm(normal)<.00001:continue
   indices=triangulate_float64(np.delete(v,abs(normal).argmax(),axis=1),ends)
   for tri in v[indices].reshape(-1,3,3):
-   triangles.extend(struct.pack('<I9f',color|((8 if roof else 3)<<24),*tri.flatten()))
+   triangles.extend(struct.pack('<I9f',color|(kind<<24),*tri.flatten()))
   stats[bid]+=len(indices)//3
   # Decorative window rows, only on sizable street walls. Not surveyed openings.
   if layer!='Svisle_obvodove_steny' or abs(p.real)>135 or p.imag>247:continue
@@ -86,10 +91,12 @@ for fn in glob.glob('shapes/**/*Plochy.shp',recursive=True):
   tangent/=length
   normal=np.cross(tangent,[0,1,0])
   if normal.dot(np.array([-12,0,103])-a)<0:normal=-normal
+  # The south aisle uses individual lancets and buttresses in SquareDetails.cs.
+  if church and 116<a[2]<122 and -44<a[0]<0:continue
   cols=max(1,round(length/(4.8 if church else 3.18)))
   rows=1 if church else max(1,round((high-low)/3.96))
-  def quad(c,verts):
-   for j in (1,2):triangles.extend(struct.pack('<I9f',c|(3<<24),*verts[0],*verts[j],*verts[j+1]))
+  def quad(c,verts,material=3):
+   for j in (1,2):triangles.extend(struct.pack('<I9f',c|(material<<24),*verts[0],*verts[j],*verts[j+1]))
   def trim(c,center,half,h):
    quad(c,[center+tangent*x+[0,y,0] for x,y in [(-half,-h),(-half,h),(half,h),(half,-h)]])
   if not church and p.imag<215 and abs(p.real)<107:
@@ -97,11 +104,39 @@ for fn in glob.glob('shapes/**/*Plochy.shp',recursive=True):
     center=a+tangent*length*.5+normal*.145
     center[1]=y
     trim(c,center,length*.5,h)
+  front=not church and ((-89<p.real<-69 and 15<p.imag<193) or (47<p.real<78 and 10<p.imag<201) or (189<p.imag<218 and abs(p.real)<84))
+  if front:
+   origin=a+tangent*length*.5+normal*.235
+   for y,dh,col in [(3.67,.17,0x443937),(4.03,.15,0xd4bea1),(high-.76,.12,0x7d685c)]:
+    origin[1]=y
+    trim(col,origin,length*.5,dh)
   for col in range(cols):
    for row in range(rows):
     center=a+tangent*length*(col+.5)/cols+normal*.105
     center[1]=low+(high-low)*(row+.52)/rows
     if center[1]<.3:continue
+    if front and row==0 and rows>=2:
+     center[1]=1.7
+     width=min(1.38,length/cols*.435)
+     trim(0x584c45,center,width,1.66)
+     quad(0x243546,[center+tangent*x+normal*.05+[0,y,0] for x,y in [(-width+.14,-1.47),(-width+.14,1.39),(width-.14,1.39),(width-.14,-1.47)]],19)
+     trim(0xa58c70,center+normal*.105,.052,1.44)
+     trim(0x8e8073,center+normal*.11+[0,.86,0],width,.058)
+     if seed%3!=1:
+      awning=[0x963831,0x255357,0xe2c091,0x374555,0xa85439][seed%5]
+      edge=center+normal*1.41+[0,1.06,0]
+      start=center+[0,1.65,0]
+      quad(awning,[start-tangent*width,start+tangent*width,edge+tangent*width,edge-tangent*width])
+      trim(awning,edge,width,.12)
+      trim(0xfaf0d8,edge+normal*.04+[0,-.08,0],width,.025)
+     continue
+    if front:
+     trim(0xf5ebd6,center+normal*.18+[0,1.46,0],1.02,.089)
+     trim(0x987760,center+normal*.16+[0,1.35,0],.99,.048)
+     if row==1 and seed%2==0:
+      cap=center+[0,1.55,0]+normal*.16
+      apex=cap+[0,.46,0]
+      triangles.extend(struct.pack('<I9f',0xedd4af|(3<<24),*(cap-tangent),*apex,*(cap+tangent)))
     for extra,offset,c in [(.15,0,0xf0dfc0 if not church else 0x85745b),(0,.035,0x2d4556 if not church else 0x20323b)]:
      half=(.61 if not church else 1.0)+extra
      h=min((high-low)/rows*.29,6 if church else 1.14)+extra
@@ -117,7 +152,7 @@ for fn in glob.glob('shapes/**/*Plochy.shp',recursive=True):
       else:
        trim(0x907c66,line-[0,h+.25,0],half+.28,.08)
      for j in range(1,len(verts)-1):
-      triangles.extend(struct.pack('<I9f',c|((3 if extra or church else 4)<<24),*verts[0],*verts[j],*verts[j+1]))
+      triangles.extend(struct.pack('<I9f',c|((3 if extra or church else 19)<<24),*verts[0],*verts[j],*verts[j+1]))
 landmark=np.concatenate(landmarks)
 print(len(stats),sum(stats.values()),len(triangles)//40,landmark.min(axis=0),landmark.max(axis=0))
 assert len(tracks)==2 and len(stats)>50 and landmark[:,1].max()>100

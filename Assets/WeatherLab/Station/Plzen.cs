@@ -7,7 +7,7 @@ using static WeatherLab.Station.Geometry;
 namespace WeatherLab.Station
 {
     // One world unit per metre. See Tools/ImportSquare.py and Docs/ThirdPartyAssets.md.
-    internal sealed class Plzen
+    internal sealed partial class Plzen
     {
         const float Street=-26;
         readonly List<Transform> people=new(), umbrellas=new(), cars=new(), trams=new();
@@ -26,16 +26,13 @@ namespace WeatherLab.Station
             g.Box(0,0,0,1600,1300,1600,0xffffff,11);
             g.Box(0,-.55f,125,950,1,840,0x807d72,Ground);
             g.Box(-8,-.026f,108,143,.05f,187,0xb6aea1,Ground);
-            for(int i=-7;i<=5;i++)
-                g.Box(i*10,.001f,107,.26f,.004f,160,0x8e887e,Ground);
-            for(int i=3;i<19;i++)
-                g.Box(-10,.003f,i*10,120,.004f,.26f,0x928e87,Ground);
             for(int i=-80;i<80;i++)
             {
                 float Height(int j)=>13+21*Mathf.PerlinNoise(j*.076f,21);
                 g.Face(V(i*9,0,405),V(i*9,Height(i),405),V(i*9+9,Height(i+1),405),V(i*9+9,0,405),0x526e76,Town);
             }
             ReadBuildings();
+            BuildDistrict();
             Landmarks(g);
             foreach(string line in Resources.Load<TextAsset>("CityRoutes").text.Trim().Split('\n'))
             {
@@ -72,6 +69,11 @@ namespace WeatherLab.Station
             foreach(int side in new[]{-1,1})
             {
                 float x=side<0?-63:32+i,z=32+18*i;
+                if(!Application.isMobilePlatform)
+                {
+                    PlaceProp(ref lampTemplate,"Lamp",V(x,0,z),0,1.54f);
+                    continue;
+                }
                 g.Rod(V(x,0,z),V(x,5.2f,z),.084f,0x36474c,Town,6);
                 g.Taper(V(x,5.1f,z),V(x,5.72f,z),.19f,.32f,0x596469,Window,6);
                 g.Taper(V(x,5.72f,z),V(x,6,z),.37f,0,0x233d44,Town,6);
@@ -87,7 +89,7 @@ namespace WeatherLab.Station
         void Landmarks(Geometry g)
         {
             // Small details below the municipal dataset's resolution are illustrative.
-            var tower=Group(root,"Hodiny sv. Bartoloměje",V(-37.95f,50.9f,137.05f),Q(0,5,0)).transform;
+            var tower=Group(root,"Hodiny sv. Bartoloměje",V(-37.95f,50.9f,136.92f),Q(0,5,0)).transform;
             var dial=new Geometry();
             dial.Disc(0,0,0,2.58f,.52f,0x806951,Town,36);
             dial.Disc(0,0,-.28f,2.32f,.11f,0xf6d698,Town,36);
@@ -148,10 +150,13 @@ namespace WeatherLab.Station
             {
                 int packed=input.ReadInt32();
                 var a=Point();var b=Point();var c=Point();
+                if(Application.isMobilePlatform && (a.z>345 || Mathf.Abs(a.x)>223))continue;
                 if(Application.isMobilePlatform && (a.z>225 || Mathf.Abs(a.x)>115) && Vector3.Cross(b-a,c-a).sqrMagnitude<20)continue;
-                g.Face(a,b,c,c,packed&0xffffff,packed>>24);
+                int rgb=packed&0xffffff,kind=packed>>24;
+                g.Face(a,b,c,c,rgb,kind);
             }
             var renderer=g.Finish(root,mat,"Centrum • Plzeň 2024");
+            Casters.Add(renderer);
             renderer.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
         }
 

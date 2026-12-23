@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Lab VR • Plzeň</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f2e8;color:#143d3b;font:16px/1.45 'Segoe UI',sans-serif}main{max-width:1480px;padding:2vw 4vw;margin:auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}strong{font-size:14px;letter-spacing:2px;color:#106560}h1{font-size:clamp(23px,3vw,44px);line-height:1.1;margin:7px 0 16px}
+button{border:none;border-radius:22px;background:#dce7df;color:#143d3b;padding:10px 17px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#106560;color:white}button:hover{box-shadow:0 0 0 2px #e6a333}
+figure{margin:14px 0;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:15px;background:#143d3b;--at:40%}
+img,input{position:absolute;width:100%;height:100%;inset:0;display:block;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+input{opacity:0;cursor:ew-resize}figure:focus-within{outline:3px solid #e6a333}
+i{left:var(--at);position:absolute;height:100%;width:3px;background:white}
+i:after{content:"↔";position:absolute;top:50%;transform:translate(-47%,-50%);border-radius:100%;text-align:center;line-height:48px;width:48px;font:normal bold 30px/48px 'Segoe UI';background:#f6b443}
+b{position:absolute;bottom:15px;border-radius:8px;color:white;background:#143d3bd9;padding:5px 13px}#before{left:15px}#now{right:15px}
+footer{color:#48635e;font-size:14px}a{color:inherit}nav{gap:7px;justify-content:flex-start}
+</style>
+<main><header><div><strong>WEATHER LAB VR</strong><h1>Náměstí Republiky v Plzni</h1></div><nav></nav></header>
+<figure><img id="new" alt="Verze 0.5.0"><img id="old" alt="Verze 0.4.0"><i></i><b id="before">0.4.0</b><b id="now">0.5.0</b><input type="range" min="0" max="100" value="40" aria-label="Podíl staršího snímku"></figure>
+<footer><span>Táhni dělicí čáru nebo použij šipky na klávesnici.</span><span>Snímky ze hry · © SITMP a OpenStreetMap contributors · <a href="ThirdPartyAssets.md">Zdroje</a></span></footer></main>
+<script>
+const q=s=>document.querySelector(s),range=q('input')
+for(const [file,title] of Object.entries({Namesti:'Náměstí',Interier:'Stanice',Doprava:'Tramvaj',DestNaNamesti:'Déšť','08b-Night':'Noc'})){
+const b=document.createElement('button');b.textContent=title;q('nav').append(b)
+b.onclick=()=>{document.querySelectorAll('button').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));q('#old').src='Preview/v040/'+file+'.png';q('#new').src='Preview/v050/'+file+'.png'}
+}
+q('button').click();range.oninput=()=>q('figure').style.setProperty('--at',range.value+'%')
+</script></html>

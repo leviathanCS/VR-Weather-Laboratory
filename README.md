@@ -2,13 +2,29 @@
 
 Meteorologická stanice nad 3D výřezem centra Plzně a procedurálně generovaným jezerem. Jedna scéna pro Windows, OpenXR a samostatný Quest 2/3. Projekt používá Unity **6000.3.31f1**, URP, Input System a OpenXR.
 
-**[Ovládání a prezentace](Docs/Station.md)** · [Historie úprav](CHANGELOG.md) · [Technická dokumentace a testy 0.4.0](Docs/Version040.md) · [Licence](Docs/ThirdPartyAssets.md)
+**[Ovládání a prezentace](Docs/Station.md)** · [Historie úprav](CHANGELOG.md) · [Dokumentace a testy 0.5.0](Docs/Version050.md) · [Licence](Docs/ThirdPartyAssets.md)
 
-![Pohled do stanice a na plzeňské náměstí](Docs/Preview/v040/Interier.png)
+![Pohled do stanice a na plzeňské náměstí](Docs/Preview/v050/Interier.png)
 
 [Úvodní obrazovka](Docs/Preview/v040/01-Menu.png) · [Detail tabletu](Docs/Preview/v040/04-Tablet.png) · [Ovládání v simulaci VR](Docs/Preview/v040/12-TabletVR.png) · [Bouřka nad Plzní](Docs/Preview/v040/08-Storm.png)
 
+## Verze 0.5.0 pro Windows
+
+**[První spuštění po stažení a přehled změn](Docs/Version050.md)** · [Porovnání grafiky 0.4.0 a 0.5.0](Docs/Version050.md#srovnání-se-starší-mapou) · [Výpis testů](Docs/Version050-QA.txt)
+
+[Výhled z okna](Docs/Preview/v050/Namesti.png) · [Detail katedrály](Docs/Preview/v050/Katedrala.png) · [Celé náměstí z testovací kamery](Docs/Preview/v050/Nadhled.png)
+
+Pro pohled na celou katedrálu stiskni **V**. Když dojdeš k oknu a podíváš se dolů, uvidíš tržnici a tramvaje. V nastavení vyber **PCVR Medium** nebo vyšší profil pro stíny okolních budov. Při aktivním VR a na Androidu se tato mapa stínů nevytváří.
+
+Výřez zahrnuje 454 identifikátorů budov z městského modelu. Okna, obchody, zahrádky a vybavení náměstí jsou ilustrační. Snímky vznikly v sestavení pro Windows příkazem `WeatherLab.exe -stationCapture`. Nadhled je určený pro kontrolu zástavby.
+
+Kontrolami pro Windows prošlo 40 scénářů hry a 10 kontrol se simulovanými ovladači. Plynulost na fyzickém Questu 2 a 3 a hraní přes PCVR zatím zbývá změřit.
+
+[Změny mapy](CHANGELOG.md) · [Materiály a modely](Docs/ThirdPartyAssets.md)
+
 ## Verze 0.4.0
+
+[Technická dokumentace a testy 0.4.0](Docs/Version040.md)
 
 Tablet má čtyři záložky a velké posuvníky. V prosklené laboratoři lze dojít až k oknu a sledovat, jak se s denní dobou a počasím mění ruch v ulicích. **F** otevře tablet, **V** výhled a **Esc** nabídku.
 
@@ -38,7 +54,7 @@ V testu na pozadí lze k přepínači `-qaRun03` přidat `-qaRender`. Hra vykres
 
 | Příkaz | Platforma | Cíl v Builds |
 | --- | --- | --- |
-| Desktop | Windows x64, myš a klávesnice | `v0.4.0/Desktop/WeatherLab.exe` |
+| Desktop | Windows x64, myš a klávesnice | `v0.5.0/Desktop/WeatherLab.exe` |
 | PCVR | Windows x64, DX11, OpenXR a Touch | `Run03/PCVR/WeatherLabVR.exe` |
 | Quest | Android, Vulkan, ARM64, IL2CPP, Touch a Touch Plus | `Run03/Quest/WeatherLab.apk` |
 
@@ -48,4 +64,4 @@ Původní `Main.unity` a nástroje M02 zůstávají pro [diagnostiku XR](Docs/M0
 
 Společná větev na GitHubu je `main`. Pro novou pracovní kopii použij aktuální Git s podporou repozitářů SHA-256 a příkaz `git clone https://github.com/leviathanCS/VR-Weather-Laboratory.git`. Původní balíček Run 03 obsahuje starší lokální historii.
 
-Před novým úkolem aktualizuj `main` pomocí `git pull --ff-only` a založ si vlastní větev. Změny scény a nastavení projektu si domluvte předem. Ukládejte i soubory `.meta` a zámek balíčků. Před sloučením zopakujte [ověření hry](Docs/Version040.md). Složky Library a Builds zůstávají lokální.
+Před novým úkolem aktualizuj `main` pomocí `git pull --ff-only` a založ si vlastní větev. Změny scény a nastavení projektu si domluvte předem. Ukládejte i soubory `.meta` a zámek balíčků. Před sloučením zopakujte [ověření hry](Docs/Version050.md). Složky Library a Builds zůstávají lokální.
