@@ -33,10 +33,8 @@ Shader "WeatherLab/WindowFilm"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 dir=normalize(i.p-GetCameraPositionWS());
                 float edge=pow(1-abs(dir.z),3);
-                float led=abs(abs(i.p.x+dir.x*4)-3.72);
-                float bar=(1-smoothstep(.03,.07,led))*smoothstep(2.7,3.7,i.p.y);
                 float water=_Climate.w-_WeatherExtra.y;
-                float alpha=.008+.064*edge+.065*bar;
+                float alpha=.002+.031*edge;
                 float highlight=0;
                 if(water>.03 && _Fidelity>.5)
                 {

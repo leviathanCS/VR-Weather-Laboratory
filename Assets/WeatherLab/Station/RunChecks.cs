@@ -14,6 +14,20 @@ namespace WeatherLab.Station
         StationDemo demo;
         DesktopVisitor visitor;
         Camera eye;
+        RenderTexture qaFrame;
+        UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest request;
+        // A minimized Windows player may have no drawable back buffer.
+        // In this opt-in mode render exactly once into the QA target each frame.
+        void LateUpdate()
+        {
+            if(!qaFrame)return;
+            Canvas.ForceUpdateCanvases();
+            UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(eye,request);
+        }
+        void OnDestroy()
+        {
+            if(qaFrame) { qaFrame.Release(); Destroy(qaFrame); }
+        }
         internal static Keyboard TestKeyboard;
         internal static Mouse TestMouse;
         Keyboard keyboard=>TestKeyboard;
@@ -63,8 +77,11 @@ namespace WeatherLab.Station
         IEnumerator Capture(string name)
         {
             yield return new WaitForEndOfFrame();
+            var old=RenderTexture.active;
+            if(qaFrame)RenderTexture.active=qaFrame;
             var tex=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
             tex.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0,false);
+            RenderTexture.active=old;
             File.WriteAllBytes(Path.Combine(folder,name+".png"),tex.EncodeToPNG());
             Destroy(tex);
         }
@@ -111,7 +128,7 @@ namespace WeatherLab.Station
             yield return new WaitForSecondsRealtime(.45f);
             Check("XR menu",visitor.InMenu && visitor.VR);
             yield return Capture("11-MenuVR");
-            yield return Point(right,245,449);
+            yield return Point(right,710,574);
             Check("XR enter",!visitor.InMenu);
             var before=visitor.Position;
             State(left,visitor.UiPoint(500,500),stick:Vector2.up);
@@ -123,10 +140,10 @@ namespace WeatherLab.Station
             var rotation=eye.transform.rotation;
             yield return Point(right,462,427);
             Check("XR activate",visitor.TabletOpen);
-            yield return Point(left,653,660);
+            yield return Point(left,475,630);
             Check("XR left trigger",demo.Model.TargetRain>.7f);
-            yield return Point(right,135,174);
-            yield return Point(right,605,259);
+            yield return Point(right,225,47);
+            yield return Point(right,246,272);
             Check("XR right slider",Mathf.Abs(demo.Model.TargetRain-.32f)<.03f);
             yield return Capture("12-TabletVR");
             yield return Point(right,650,410,true);
@@ -174,6 +191,13 @@ namespace WeatherLab.Station
             demo=FindFirstObjectByType<StationDemo>();
             visitor=FindFirstObjectByType<DesktopVisitor>();
             eye=Camera.main;
+            if(System.Environment.GetCommandLineArgs().Contains("-qaRender"))
+            {
+                eye.enabled=false;
+                qaFrame=new RenderTexture(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32);
+                request=new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest {destination=qaFrame};
+                Debug.Log($"WL03 offscreen {qaFrame.width}x{qaFrame.height}");
+            }
             if(demo.SyntheticXR)
             {
                 yield return XrInputs();
@@ -190,17 +214,36 @@ namespace WeatherLab.Station
             Check("menu",visitor.InMenu);
             Check("shaders",Resources.Load<Shader>("Observatory").isSupported && Resources.Load<Shader>("WindowFilm").isSupported);
             yield return Capture("01-Menu");
-            yield return Tap(200,525);
-            yield return Tap(135,254);
+            yield return Tap(960,575);
+            yield return Tap(510,227);
             Check("quality",demo.Profile==0);
-            yield return Tap(230,410);
+            yield return Tap(662,360);
             yield return Capture("02-Settings");
-            yield return Tap(270,307);
-            yield return Tap(259,602);
-            yield return Tap(192,459);
+            yield return Tap(756,284);
+            yield return Tap(990,121);
+            yield return Tap(740,570);
             Check("enter",!visitor.InMenu);
             Check("limit45",Application.targetFrameRate==45);
+            int Active(string name)=>demo.GetComponentsInChildren<MeshRenderer>().Count(r=>r.name==name);
+            Check("square geometry",Active("Centrum • Plzeň 2024")==1);
+            Check("rush hour",Active("Chodec")==42 && Active("Auto")==5 && Active("Tramvaj")==6);
+            Check("world labels",demo.GetComponentsInChildren<TextMesh>().All(t=>
+                t.GetComponent<MeshRenderer>().sharedMaterial.shader.name=="WeatherLab/WorldLabel"));
             yield return Capture("03-Station");
+            if(qaFrame)
+            {
+                var previous=demo.Profile;
+                demo.ConfigureGraphics(4);
+                yield return KeyTap(Key.H,.18f);
+                yield return KeyTap(Key.Digit3,.8f);
+                yield return Capture("03b-Evening");
+                yield return KeyTap(Key.Digit4,1.25f);
+                yield return Capture("03c-AfterDark");
+                yield return KeyTap(Key.R,1.35f);
+                yield return KeyTap(Key.H,.18f);
+                yield return Capture("03d-Daylight");
+                demo.ConfigureGraphics(previous);
+            }
             var init=visitor.Position;
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.W));
             yield return new WaitForSecondsRealtime(.35f);
@@ -211,28 +254,29 @@ namespace WeatherLab.Station
             Check("animated",visitor.TabletOpen && Vector3.Distance(position,eye.transform.position)>.025f && eye.transform.position.z<-1.58f);
             yield return new WaitForSecondsRealtime(.55f);
             yield return Capture("04-Tablet");
-            yield return Tap(670,650);
+            yield return Tap(459,634);
             Check("rain preset",s.TargetRain>.7f);
-            yield return Tap(100,178);yield return Tap(935,264);yield return Tap(1094,363);yield return Tap(568,469);
+            yield return Tap(225,50);yield return Tap(436,273);yield return Tap(1133,273);yield return Tap(832,453);
             Check("rain wind bearing",s.TargetRain>.65f && s.TargetRain<.75f && s.TargetWind>.8f && s.TargetBearing>90 && s.TargetBearing<115);
+            Check("umbrellas",Active("Deštník")>0 && Active("Deštník")==Active("Chodec"));
             yield return Capture("05-Rain");
-            yield return Tap(100,229);yield return Tap(620,367);yield return Tap(882,654);
+            yield return Tap(446,52);yield return Tap(881,272);yield return Tap(882,654);
             Check("fog time",s.TargetFog>.3f && s.TargetHour==17.6f);
             yield return Capture("05b-Light");
-            yield return Tap(100,286);yield return Tap(448,267);
+            yield return Tap(217,53);yield return Tap(156,453);
             Check("cooling",s.TargetTemperature<-9);
-            yield return Tap(100,561);yield return Tap(960,352);
+            yield return Tap(731,50);yield return Tap(1060,425);
             Check("instant",s.Instant);
-            yield return Tap(100,391);
+            yield return Tap(720,52);
             Check("water consumption",s.Water<1 && s.Snow>.63f);
             yield return Capture("06-Water");
             for(int i=0;i<3800;i++)s.Step(.1f);
             Check("stop when empty",s.Empty && s.Rain==0 && !s.Storm && s.TargetRain==0);
-            yield return Tap(100,346);yield return Tap(540,521);
+            yield return Tap(732,54);yield return Tap(743,245);
             Check("refill",s.Water>0 && demo.Pumping);
-            yield return Tap(100,452);yield return Tap(950,349);
+            yield return Tap(715,56);yield return Tap(472,424);
             Check("lake",!demo.City);
-            yield return Tap(100,505);yield return Tap(566,355);
+            yield return Tap(891,44);yield return Tap(460,635);
             Check("blizzard",s.Snow>.9f && s.Wind>.9f);
             yield return Tap(1178,46);yield return new WaitForSecondsRealtime(.5f);
             Check("return",!visitor.TabletOpen && Vector3.Distance(position,eye.transform.position)<.02f);
@@ -240,8 +284,8 @@ namespace WeatherLab.Station
             yield return Capture("07-Snow");
             yield return KeyTap(Key.V,.8f);
             yield return KeyTap(Key.F,.78f);
-            yield return Tap(104,451);yield return Tap(478,361);
-            yield return Tap(107,121);yield return Tap(1127,647);
+            yield return Tap(724,50);yield return Tap(171,432);
+            yield return Tap(250,52);yield return Tap(1127,647);
             yield return Tap(1161,45);yield return new WaitForSecondsRealtime(.54f);
             yield return KeyTap(Key.V,.76f);
             // Unity starts its analysis buffer on the first read.
@@ -267,6 +311,7 @@ namespace WeatherLab.Station
             Check("thunder playback",audibleThunder);
             yield return KeyTap(Key.C,.5f);
             yield return KeyTap(Key.Digit4,.5f);
+            Check("night traffic",Active("Chodec")==5 && Active("Auto")==1 && Active("Deštník")==0);
             yield return Capture("08b-Night");
             yield return KeyTap(Key.Digit2,.3f);
             yield return Capture("09-Plzen");
@@ -285,14 +330,17 @@ namespace WeatherLab.Station
             Check("drawer",visitor.DrawerOpen);
             yield return KeyTap(Key.R,.55f);
             yield return KeyTap(Key.F,.8f);
-            yield return Tap(101,617);
-            yield return Capture("10-Diagnostics");
+            yield return Tap(886,51);
+            yield return Capture("10-Measurement");
             yield return Tap(1170,45);
             yield return KeyTap(Key.Escape,.3f);
-            yield return Tap(203,528);
-            yield return Tap(436,410);
-            yield return Tap(150,610);
-            yield return Tap(230,451);
+            yield return Tap(959,574);
+            yield return Tap(642,561);
+            yield return Capture("10-Diagnostics");
+            yield return Tap(971,121);
+            yield return Tap(988,363);
+            yield return Tap(991,121);
+            yield return Tap(740,570);
             yield return KeyTap(Key.B,2.7f);
             Check("performance scene",!visitor.InMenu && !visitor.TabletOpen && s.Storm);
             for(int k=0;k<6;k++)

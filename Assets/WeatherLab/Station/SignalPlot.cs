@@ -26,7 +26,7 @@ namespace WeatherLab.Station
                 var off=Vector2.Perpendicular(b-a).normalized*(width*.5f);
                 Quad(a-off,b-off,b+off,a+off,tint,tint);
             }
-            Color grid=Geometry.C(0x224660),cyan=Geometry.C(0x51e9ef),blue=Geometry.C(0x4995ff);
+            Color grid=Geometry.C(0xd3ddd8),cyan=Geometry.C(0x08655e),blue=Geometry.C(0xca8421);
             Vector2 Dir(float angle)=>new(Mathf.Sin(angle),Mathf.Cos(angle));
             if(Compass)
             {

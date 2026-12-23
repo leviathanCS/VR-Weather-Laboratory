@@ -30,7 +30,8 @@ namespace WeatherLab.Station
         public StationWeather Model=>weather;
         StationRoom architecture;
         GameObject city,lake;
-        Action<float> setClock;
+        Plzen square;
+        Material lettering;
         public void SetCity(bool value)
         {
             City=value;
@@ -48,6 +49,7 @@ namespace WeatherLab.Station
         float elapsed, simulationTime, nextDisplay;
         internal WeatherMast Mast {get; private set;}
         Material glass;
+        RoomSun daylight;
         StationSound sound;
 
         void Awake()
@@ -60,6 +62,11 @@ namespace WeatherLab.Station
             material=new Material(Resources.Load<Shader>("Observatory"));
             material.SetTexture("_ARM",Resources.Load<Texture2D>("Metal_ARM"));
             material.SetTexture("_NormalGL",Resources.Load<Texture2D>("Metal_nor_gl"));
+            material.SetTexture("_Parquet",Resources.Load<Texture2D>("herringbone_parquet_Diffuse"));
+            material.SetTexture("_ParquetARM",Resources.Load<Texture2D>("herringbone_parquet_arm"));
+            material.SetTexture("_ParquetNormal",Resources.Load<Texture2D>("herringbone_parquet_nor_gl"));
+            material.SetTexture("_Veneer",Resources.Load<Texture2D>("oak_veneer_01_Diffuse"));
+            lettering=new Material(Resources.Load<Shader>("WorldLabel"));
             var random=new System.Random(77);
             noise=new Texture2D(256,256,TextureFormat.RGBA32,false,true);
             var pixels=new Color32[256*256];
@@ -72,18 +79,18 @@ namespace WeatherLab.Station
             noise.Apply(false,true);
             material.SetTexture("_Noise",noise);
             var shell=Group(transform,"Laboratoř",Vector3.zero).transform;
-            shell.localScale=V(1.3f,1,1.25f);
-            architecture=new StationRoom(shell,material);
+            shell.localScale=V(1.68f,1,1.56f);
+            architecture=new StationRoom(shell,material,lettering);
             architecture.Build();
             var desk=Group(transform,"Příprava vzorků",V(0,0,-1.32f)).transform;
             desk.localScale=V(1.2f,1,1);
-            var room=new StationRoom(desk,material);
+            var room=new StationRoom(desk,material,lettering);
             room.BuildDesk();
             lakeMaterial=new Material(material);
             lake=Group(transform,"Jezero",Vector3.zero);
             LakeView.Build(lake.transform,material,lakeMaterial,207);
             city=Group(transform,"Plzeň",Vector3.zero);
-            setClock=Plzen.Build(city.transform,material,207);
+            square=new Plzen(city.transform,material);
             SetCity(true);
             panel=new InstrumentPanel(desk,room,material,weather);
             bolt=CreateBolt();
@@ -111,11 +118,13 @@ namespace WeatherLab.Station
             glass=new Material(Resources.Load<Shader>("WindowFilm"));
             glass.SetTexture("_Noise",noise);
             var pane=new Geometry();
-            pane.Face(V(-6,.22f,4.405f),V(-6,3.86f,4.405f),V(6,3.86f,4.405f),V(6,.22f,4.405f),0xffffff);
+            pane.Face(V(-7.86f,0,5.49f),V(-7.86f,4.22f,5.49f),V(7.86f,4.22f,5.49f),V(7.86f,0,5.49f),0xffffff);
             pane.Finish(transform,glass,"Panoramatické sklo");
-            sound=new StationSound(transform);
+            sound=new StationSound(transform,view.transform);
             weather.Lightning+=sound.Thunder;
             Physics.SyncTransforms();
+            if(!Application.isMobilePlatform && !visitor.VR)
+                daylight=new RoomSun(transform,material,lake.transform,city.transform);
             ApplyWeather();
             if(capturing) StartCoroutine(CaptureTour());
         }
@@ -194,11 +203,12 @@ namespace WeatherLab.Station
 
         void ApplyWeather()
         {
-            if(City)setClock(weather.Hour);
+            if(City)square.Update(weather,simulationTime,detail);
             float angle=(weather.Hour-6)*Mathf.PI/12;
             var sun=V(-.39f*Mathf.Cos(angle),.8f*weather.SolarHeight+.105f,.9f).normalized;
             Shader.SetGlobalVector("_Climate",new Vector4(weather.Daylight,weather.Sunset,weather.Extinction,weather.Rain));
             Shader.SetGlobalVector("_Solar",new Vector4(sun.x,sun.y,sun.z,weather.Flash));
+            daylight?.Update(sun,detail,capturing);
             Shader.SetGlobalVector("_Breeze",new Vector4(weather.Wind,weather.Wetness,weather.Hour,simulationTime));
             Shader.SetGlobalVector("_WeatherExtra",new Vector4(weather.Clouds,weather.Snow,weather.Snowpack,Mathf.Sin(weather.Bearing*Mathf.Deg2Rad)));
             Shader.SetGlobalVector("_Station",new Vector4(visitor.TabletOpen?1:0,weather.Storm?1:0,weather.Water,weather.UseTank?1:0));
@@ -208,6 +218,17 @@ namespace WeatherLab.Station
         IEnumerator CaptureTour()
         {
             yield return null;
+            ConfigureGraphics(4);
+            Canvas.ForceUpdateCanvases();
+            yield return Capture("Namesti",V(0,1.67f,5.28f),-4,-10,66);
+            yield return Capture("Doprava",V(0,1.67f,5.28f),52,2,63);
+            yield return Capture("OdOkna",V(1.3f,1.68f,4.94f),6,191,70);
+            weather.SetRain(.48f);
+            yield return Capture("DestNaNamesti",V(0,1.67f,5.28f),29,-9,45);
+            weather.Reset();
+            yield return Capture("Interier",V(4.5f,1.62f,-5.7f),5,-29,66);
+            yield return Capture("Plzen",V(-3.3f,1.66f,-3.64f),4,28,64);
+            yield return Capture("Vzorky",V(-3.48f,1.54f,-1.69f),13,38,57);
             SetCity(false);
             yield return Capture("Stanice",V(0,1.75f,-3.96f),4,0,62);
             yield return Capture("Laborator",V(-3.48f,1.76f,-3.85f),5,24,64);
@@ -242,6 +263,7 @@ namespace WeatherLab.Station
             view.fieldOfView=fov;
             ApplyWeather();
             panel.Refresh();
+            visitor.RefreshPhoto();
             yield return null;
             if(reflection)ReflectLake();
             var previous=RenderTexture.active;
@@ -266,12 +288,14 @@ namespace WeatherLab.Station
 
         void OnDestroy()
         {
+            daylight?.Dispose();
             if(pipeline && !Application.isEditor) pipeline.renderScale=oldScale;
             Metrics?.Dispose();
             sound?.Dispose();
             if(reflection) reflection.Release();
             Destroy(reflection);
             Destroy(lakeMaterial);
+            Destroy(lettering);
             Destroy(material);
             Destroy(glass);
             Destroy(noise);

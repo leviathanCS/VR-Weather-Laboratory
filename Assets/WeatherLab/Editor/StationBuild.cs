@@ -27,7 +27,7 @@ namespace WeatherLab.Editor
         }
         static void VerifyShaders()
         {
-            foreach(var name in new[]{"Observatory","WindowFilm","MenuVR"})
+            foreach(var name in new[]{"Observatory","WindowFilm","MenuVR","RoomDepth"})
             {
                 var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/WeatherLab/Station/Resources/"+name+".shader");
                 if(!shader || ShaderUtil.ShaderHasError(shader))
@@ -56,13 +56,14 @@ namespace WeatherLab.Editor
                 if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
                 if (!Application.isBatchMode) EditorSceneManager.CloseScene(scene,true);
             }
-            string folder = Environment.GetEnvironmentVariable("WEATHERLAB_BUILD") ?? "Builds/Run03/Desktop";
+            string folder = Environment.GetEnvironmentVariable("WEATHERLAB_BUILD") ?? "Builds/v0.4.0/Desktop";
             Directory.CreateDirectory(folder);
             var xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
             bool original = xr != null && xr.InitManagerOnStart;
             var manager = xr == null ? null : xr.Manager;
             var loaders = manager == null ? null : new List<XRLoader>(manager.activeLoaders);
             var mode = PlayerSettings.fullScreenMode;
+            string version = PlayerSettings.bundleVersion;
             int width = PlayerSettings.defaultScreenWidth, height = PlayerSettings.defaultScreenHeight;
             try
             {
@@ -71,6 +72,7 @@ namespace WeatherLab.Editor
                 if (manager != null && !manager.TrySetLoaders(new List<XRLoader>()))
                     throw new InvalidOperationException("Failed to prepare desktop XR settings.");
                 PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+                PlayerSettings.bundleVersion = "0.4.0";
                 PlayerSettings.defaultScreenWidth = 1440;
                 PlayerSettings.defaultScreenHeight = 810;
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
@@ -86,6 +88,7 @@ namespace WeatherLab.Editor
             {
                 if (xr != null) xr.InitManagerOnStart = original;
                 PlayerSettings.fullScreenMode = mode;
+                PlayerSettings.bundleVersion = version;
                 PlayerSettings.defaultScreenWidth = width;
                 PlayerSettings.defaultScreenHeight = height;
                 if (manager != null)

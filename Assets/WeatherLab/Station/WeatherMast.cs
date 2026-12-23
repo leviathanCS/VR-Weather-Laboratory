@@ -15,6 +15,8 @@ namespace WeatherLab.Station
             weather=state;
             player=visitor;
             var pole=new Geometry();
+            pole.Box(0,-.48f,-2.62f,.39f,.79f,.31f,0x35485d,Metal);
+            pole.Rod(V(0,-.74f,-2.59f),V(0,-.13f,-.04f),.048f,0x35485d,Metal,8);
             pole.Box(0,-.8f,-1.62f,.39f,.21f,3.54f,0x35485d,Metal);
             pole.Rod(V(0,-.92f,0),V(0,2.52f,0),.046f,0x344961,Metal,12);
             for(int i=0;i<5;i++)

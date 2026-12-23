@@ -9,11 +9,12 @@ namespace WeatherLab.Station
         const int Rate=24000;
         readonly AudioSource wind,rain,click,thunder,open,close;
         readonly System.Random random=new(186);
-        readonly Transform root;
+        readonly Transform root,listener;
         float Noise() => (float)random.NextDouble()*2-1;
-        public StationSound(Transform root)
+        public StationSound(Transform root,Transform listener)
         {
             this.root=root;
+            this.listener=listener;
             float low=0, mid=0, deep=0;
             wind=Source("Vítr",5,t=>(low=Mathf.Lerp(low,Noise(),.033f))*(.64f+.31f*Mathf.Sin(2*Mathf.PI*t/5)),true);
             rain=Source("Déšť",4,t=>(mid=Mathf.Lerp(mid,Noise(),.55f))*.34f+Noise()*.06f,true);
@@ -40,7 +41,7 @@ namespace WeatherLab.Station
             if(loop) { a.volume=0; a.Play(); }
             return a;
         }
-        public void Thunder() => thunder.PlayDelayed(Vector3.Distance(thunder.transform.position,Camera.main.transform.position)/343f);
+        public void Thunder() => thunder.PlayDelayed(Vector3.Distance(thunder.transform.position,listener.position)/343f);
         public void Signal(bool opened)=>(opened?open:close).Play();
         public void Reset()=>thunder.Stop();
         public void Mix(StationWeather weather,bool clicked)

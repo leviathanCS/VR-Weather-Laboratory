@@ -37,6 +37,7 @@ namespace WeatherLab.Station
         public bool Clicked { get; private set; }
         public Vector3 Position=>player.transform.position;
         public Vector3 UiPoint(float x,float y)=>ui.Point(x,y);
+        public void RefreshPhoto()=>ui.Tick(true);
         string tip="";
         GUIStyle style;
 
@@ -161,8 +162,8 @@ namespace WeatherLab.Station
             float fov=62;
             if(paused || panorama)
             {
-                eye=V(0,1.72f,3.8f);
-                angle=Q(demo.City?-7:1,paused?-12:0,0);
+                eye=V(0,1.72f,5.27f);
+                angle=Q(demo.City?-4:1,demo.City?(paused?-17:-9):0,0);
                 fov=demo.City?65:47;
             }
             else if(tablet)

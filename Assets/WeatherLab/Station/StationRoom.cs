@@ -5,20 +5,22 @@ namespace WeatherLab.Station
 {
     internal sealed class StationRoom
     {
-        public const int White=0x94aabd, Dark=0x101d30, Trim=0x334966, Wood=0x35506a,
-            Teal=0x2678ae, Orange=0xffac54, Mint=0x52efff, Silver=0xb3c6c7, Blue=0x172b37;
+        public const int White=0xe1dfd4, Dark=0x162733, Trim=0x465d70, Wood=0xb47c50,
+            Teal=0x1e716e, Orange=0xffac54, Mint=0x94ded1, Silver=0xb3c6c7, Blue=0x172b37;
         readonly Geometry g = new();
         readonly Transform root;
         readonly Material mat;
         readonly System.Random random = new(167);
         readonly Font font;
+        readonly Material lettering;
         public BoxCollider SupplyDrawer { get; private set; }
         float Range(float a,float b) => Mathf.Lerp(a,b,(float)random.NextDouble());
 
-        public StationRoom(Transform parent, Material material)
+        public StationRoom(Transform parent, Material material,Material textMaterial)
         {
             root = parent;
             mat = material;
+            lettering=textMaterial;
             font = Resources.Load<Font>("Barlow-SemiBold");
         }
 
@@ -34,34 +36,27 @@ namespace WeatherLab.Station
             label.alignment=TextAlignment.Center;
             label.color=C(color);
             label.text=text;
-            go.GetComponent<MeshRenderer>().sharedMaterial=font.material;
+            lettering.mainTexture=font.material.mainTexture;
+            go.GetComponent<MeshRenderer>().sharedMaterial=lettering;
             return label;
         }
 
         public void Build()
         {
-            Solid("Podlaha",V(0,-.12f,-.5f),V(9.6f,.24f,9.3f));
+            Solid("Podlaha",V(0,-.12f,-.815f),V(9.6f,.24f,8.67f));
             Solid("Strop",V(0,4.35f,-.5f),V(9.6f,.2f,9.3f));
             Solid("Okno",V(0,2.1f,3.54f),V(9.6f,4.2f,.13f));
             Solid("Zadní stěna",V(0,2.1f,-5.05f),V(9.6f,4.2f,.16f));
-            g.Box(0,-.12f,-.5f,9.6f,.24f,9.3f,0x3e536a,Tile);
+            g.Box(0,-.12f,-.815f,9.6f,.24f,8.67f,0x778389,Tile);
             g.Box(0,4.29f,-.5f,9.6f,.16f,8.35f,White);
-            g.Box(0,.15f,3.47f,9.6f,.3f,.23f,White);
-            g.Box(0,.33f,3.42f,9.6f,.07f,.34f,Wood,Metal);
-            g.Box(0,4.02f,3.48f,9.6f,.38f,.26f,White);
-            g.Box(0,3.83f,3.43f,9.5f,.045f,.21f,Dark,Metal);
-            foreach(float x in new[]{-4.58f,-3.44f,-1.98f,1.98f,3.44f,4.58f})
-            {
-                g.Box(x,2.1f,3.5f,.105f,3.6f,.16f,Dark,Metal);
-                g.Box(x,2.1f,3.4f,.065f,3.55f,.08f,0xc0cfcb,Metal);
-                g.Box(x,3.76f,3.39f,.17f,.18f,.18f,White);
-                g.Box(x,.42f,3.39f,.17f,.16f,.18f,Silver);
-            }
+            // Full-height glazing with flush floor and ceiling channels.
+            g.Box(0,.016f,3.49f,9.6f,.032f,.05f,Trim,Metal);
+            g.Box(0,4.19f,3.49f,9.6f,.046f,.07f,Trim,Metal);
             for(int i=0;i<8;i++)
             {
                 float z=-4+i;
                 g.Box(0,4.18f,z,9.4f,.08f,.055f,Silver);
-                g.Box(0,4.13f,z,9.4f,.04f,.035f,Wood,Metal);
+                g.Box(0,4.13f,z,9.4f,.04f,.035f,Dark,Metal);
             }
             for(int side=-1;side<=1;side+=2)
             {
@@ -72,27 +67,30 @@ namespace WeatherLab.Station
                     float z=-4+i;
                     g.Box(side*4.65f,2.18f,z,.09f,4.06f,.985f,White);
                     g.Box(side*4.56f,.2f,z,.16f,.31f,1,Silver);
-                    g.Box(side*4.55f,3.7f,z,.18f,.15f,1,Wood,Metal);
+                    g.Box(side*4.55f,3.7f,z,.18f,.15f,1,Wood,Oak);
                 }
                 g.Box(side*2.9f,4.09f,-.4f,.28f,.13f,7.88f,Trim);
                 g.Box(side*2.9f,4.015f,-.4f,.17f,.04f,7.69f,0xbcf6ff,Emissive);
-                g.Box(side*4.51f,1.12f,-.45f,.24f,.08f,8,Wood,Metal);
-                for(int i=0;i<9;i++)
-                    g.Box(side*(3.74f+i*.096f),2.18f,3.15f,.049f,3.81f,.24f,Wood,Metal);
-
+                g.Box(side*4.51f,1.12f,-.45f,.24f,.08f,8,Wood,Oak);
                 Solid("Servisní skříňky",V(side*4.15f,.52f,-.72f),V(.94f,1.04f,5.9f));
                 g.Box(side*4.14f,.5f,-.72f,.87f,.95f,5.79f,Trim);
-                g.Box(side*4.13f,1,-.72f,.97f,.11f,5.89f,Wood,Metal);
+                g.Box(side*4.13f,1,-.72f,.97f,.11f,5.89f,Wood,Oak);
                 for(int i=0;i<7;i++)
                 {
                     float z=-3.18f+i*.82f;
                     for(int j=0;j<3;j++)
                     {
-                        g.Box(side*3.69f,.235f+j*.278f,z,.062f,.264f,.80f,White);
-                        g.Box(side*3.65f,.30f+j*.278f,z,.055f,.036f,.38f,Trim,Metal);
+                        float y=.235f+j*.278f;
+                        g.Box(side*3.69f,y,z,.062f,.264f,.80f,Wood,Oak);
+                        g.Box(side*3.651f,y-.02f,z,.018f,.205f,.765f,White);
+                        g.Box(side*3.65f,y+.10f,z,.018f,.044f,.762f,Dark,Metal);
+                        g.Box(side*3.625f,y+.104f,z,.058f,.014f,.38f,0xba8e55,Metal);
                     }
                 }
-                Plant(side*4.1f,1.06f,1.62f,.5f);
+                Plant(side*4.1f,1.055f,1.69f,.56f);
+                Plant(side*4.12f,1.055f,-2.81f,.46f);
+                Plant(side*4.12f,0,2.54f,1.17f);
+                Solid("Zeleň",V(side*4.12f,.4f,2.54f),V(.7f,.8f,.7f));
                 WallInstruments(side);
             }
             Solid("Květináč",V(-2.77f,.35f,-3.41f),V(.68f,.7f,.68f));
@@ -112,10 +110,37 @@ namespace WeatherLab.Station
             }
             g.Box(0,2.91f,-4.26f,2.67f,.23f,.27f,Dark);
             Label(root,"VÝZKUMNÁ STANICE     /     07",V(0,2.92f,-4.11f),.11f,White,Q(0,180,0));
-            for(int i=0;i<13;i++) g.Box(-3.78f+i*.174f,2.04f,-4.28f,.108f,4.06f,.18f,Wood,Metal);
+            for(int i=0;i<13;i++) g.Box(-3.78f+i*.174f,2.04f,-4.28f,.108f,4.06f,.18f,Wood,Oak);
             Plant(-2.77f,0,-3.41f,1.05f);
             Board();
+            FinishInterior();
             g.Finish(root,mat,"Architektura a vybavení");
+        }
+
+        void FinishInterior()
+        {
+            // Recessed overhead diffusers and inspection fasteners.
+            foreach(int side in new[]{-1,1})
+            {
+                for(int k=0;k<8;k++)
+                {
+                    float z=-3.85f+.98f*k;
+                    g.Box(side*2.9f,3.987f,z,.204f,.027f,.935f,0xfff6d7,Emissive);
+                    g.Box(side*2.9f,3.985f,z-.479f,.268f,.038f,.039f,Dark,Metal);
+                }
+                for(int i=0;i<3;i++)
+                {
+                    float z=-3.52f+i*1.43f;
+                    for(int j=0;j<12;j++)
+                    {
+                        float y=1.27f+j*.202f;
+                        for(int k=0;k<12;k++)
+                            g.Box(side*3.743f,y,z-.402f+k*.04f,.018f,.062f,.009f,Trim,Metal);
+                        g.Box(side*3.738f,y,z+.158f,.018f,.032f,.083f,Silver,Metal);
+                        g.Box(side*3.738f,y,z+.258f,.018f,.012f,.02f,0x9fe5bc,Emissive);
+                    }
+                }
+            }
         }
 
         readonly Transform[] doors=new Transform[2];
@@ -144,12 +169,13 @@ namespace WeatherLab.Station
         }
         public void Animate(Vector3 position,StationWeather weather)
         {
-            bool near=position.z< -4.46f && Mathf.Abs(position.x)<1.76f;
+            bool near=root.InverseTransformPoint(position).z< -3.58f && Mathf.Abs(position.x)<1.76f;
             opening=Mathf.MoveTowards(opening,near?1:0,Time.deltaTime*1.28f);
             for(int i=0;i<2;i++)
                 doors[i].localPosition=V((i*2-1)*(.55f+Mathf.SmoothStep(0,1.13f,opening)),1.41f,-4.38f);
             if(Time.frameCount%15==0)
             {
+                lettering.mainTexture=font.material.mainTexture;
                 status.text=$"METEO    /    07\n{weather.Temperature:0.0} °C      {weather.Wind*25:0.0} m/s\n{weather.Visibility:0} m";
                 status.color=C(weather.Storm?Orange:Mint);
             }
@@ -161,16 +187,10 @@ namespace WeatherLab.Station
             status=Label(root,"METEO    /    07",V(2.84f,1.95f,-4.17f),.21f,Mint,Q(0,180,0));
             for(int side=-1;side<=1;side+=2)
             {
-                for(int step=0;step<3;step++)
-                {
-                    float x=side*(2.85f+.14f*step);
-                    g.Box(x,.009f,-.79f,.023f,.01f,7.88f,step==0?0x4eaace:Dark,step==0?Emissive:Metal);
-                    g.Box(x,4.002f,-.4f,.03f,.025f,7.7f,step==2?Mint:Dark,step==2?Emissive:Metal);
-                }
-                for(int k=0;k<4;k++)
+                for(int k=0;k<3;k++)
                 {
                     float z=-3.52f+k*1.43f;
-                    g.Box(side*4.05f,2.42f,z,.45f,2.62f,1.3f,Dark,Metal);
+                    g.Box(side*4.18f,2.42f,z,.71f,2.62f,1.3f,Dark,Metal);
                     for(int i=0;i<12;i++)
                     {
                         float y=1.27f+i*.202f;
@@ -179,20 +199,15 @@ namespace WeatherLab.Station
                         g.Box(side*3.74f,y,z+.375f,.018f,.024f,.09f,(i+k)%7==0?Orange:Mint,Emissive);
                     }
                     g.Rod(V(side*3.88f,3.7f,z),V(side*3.49f,4.03f,z),.065f,Trim,Metal);
-                    g.Rod(V(side*3.49f,4.03f,z),V(side*3.04f,4.03f,z),.068f,Trim,Metal);
+                    g.Rod(V(side*3.49f,4.03f,z),V(side*3.01f,4.08f,z),.068f,Trim,Metal);
                     for(int j=0;j<3;j++)g.Rod(V(side*3.75f,1.1f,z-.55f+j*.041f),V(side*3.75f,3.6f,z-.55f+j*.041f),.014f,j==0?Teal:Dark);
-                }
-                for(int j=0;j<3;j++)
-                {
-                    float x=side*(2.07f+.57f*j);
-                    g.Box(x,3.67f,3.19f,.41f,.02f,.02f,Mint,Emissive);
                 }
             }
         }
 
         void WallInstruments(int side)
         {
-            var unit=Group(root,"Senzorová jednotka",V(4.5f*side,2.37f,1.63f),Q(0,side*90,0)).transform;
+            var unit=Group(root,"Senzorová jednotka",V(4.53f*side,2.37f,1.63f),Q(0,side*90,0)).transform;
             var rack=new Geometry();
             rack.Box(0,0,0,1.51f,1.12f,.16f,Trim,Metal);
             rack.Box(0,0,-.083f,1.47f,1.07f,.05f,White);
@@ -243,8 +258,9 @@ namespace WeatherLab.Station
             tray.Box(0,-.085f,.32f,.804f,.018f,.61f,Dark);
             foreach(int side in new[]{-1,1})
                 tray.Box(.39f*side,-.027f,.32f,.017f,.13f,.61f,Silver,Metal);
+            tray.Box(0,-.027f,-.03f,.42f,.085f,.006f,Dark,Metal);
             tray.Finish(drawer,mat,"Výdej vzorku");
-            Label(drawer,"VODA   /   E",V(0,-.027f,-.031f),.054f,Dark);
+            Label(drawer,"VODA   /   E",V(0,-.027f,-.038f),.054f,Mint);
             SupplyDrawer=drawer.gameObject.AddComponent<BoxCollider>();
             SupplyDrawer.size=V(.84f,.194f,.075f);
             SupplyDrawer.isTrigger=true;
@@ -258,19 +274,54 @@ namespace WeatherLab.Station
                 Solid("Výdejní skříň",V(x,.4f,1.46f),V(.92f,.8f,1.34f));
                 Solid("Deska na vzorky",V(x,.84f,1.46f),V(1.09f,.12f,1.57f));
                 g.Box(x,.42f,1.46f,.92f,.76f,1.34f,Dark,Metal);
-                g.Box(x,.84f,1.46f,1.09f,.12f,1.57f,Trim,Metal);
+                g.Box(x,.84f,1.46f,1.09f,.12f,1.57f,0xb8895f,Oak);
+                g.Box(x,.858f,.671f,1.088f,.011f,.013f,0xd7b18b,Oak);
+                g.Box(x,.788f,1.46f,1.097f,.026f,1.58f,Dark,Metal);
                 g.Box(x,.804f,.666f,.99f,.013f,.02f,Mint,Emissive);
                 g.Box(x,.095f,.775f,.79f,.028f,.02f,0x378de4,Emissive);
                 for(int j=0;j<3;j++)
                 {
                     if(side==1 && j==2){BuildSupplyDrawer();continue;}
-                    g.Box(x,.18f+j*.206f,.794f,.84f,.194f,.055f,Trim,Metal);
-                    g.Box(x,.226f+j*.206f,.759f,.276f,.023f,.035f,Dark,Metal);
+                    float y=.18f+j*.206f;
+                    g.Box(x,y,.794f,.84f,.194f,.055f,Wood,Oak);
+                    g.Box(x,y,.765f,.81f,.17f,.008f,White);
+                    g.Box(x,y+.045f,.756f,.32f,.048f,.014f,Trim,Metal);
+                    foreach(float end in new[]{-.123f,.123f})
+                        g.Box(x+end,y+.045f,.742f,.015f,.02f,.03f,0xa98654,Metal);
+                    g.Box(x,y+.046f,.726f,.276f,.019f,.019f,0xcba774,Metal);
+                    g.Box(x,.234f+j*.206f,.717f,.269f,.007f,.007f,Silver,Metal);
+                    g.Box(x-.31f,.217f+j*.206f,.761f,.153f,.061f,.009f,Dark,Metal);
+                    Label(root,(side<0?"A":"B")+"  0"+(3-j),V(x-.31f,.216f+j*.206f,.754f),.038f,White);
+                    foreach(int edge in new[]{-1,1}) g.Disc(x+edge*.391f,.18f+j*.206f,.765f,.01f,.009f,Dark,Metal,8);
                 }
-                for(int k=0;k<8;k++) g.Box(x-.32f+k*.092f,.19f,.757f,.057f,.02f,.009f,Dark);
+                for(int k=0;k<8;k++) g.Box(x-.32f+k*.092f,.135f,.757f,.057f,.018f,.009f,Dark);
             }
             Plant(-1.9f,.9f,1.78f,.36f);
             Plant(2.21f,.9f,1.92f,.365f);
+            InspectionLamp();
+        }
+
+        void InspectionLamp()
+        {
+            var foot=V(-2.31f,.93f,1.92f);
+            var joint=V(-2.42f,1.54f,1.88f);
+            var top=V(-2.12f,1.97f,1.73f);
+            g.Rod(foot-Vector3.up*.03f,foot+Vector3.up*.02f,.126f,Trim,Metal,24);
+            foreach(float dx in new[]{-.019f,.019f})
+            {
+                var shift=V(dx,0,0);
+                g.Rod(foot+shift,joint+shift,.012f,Dark,Metal);
+                g.Rod(joint+shift,top+shift,.012f,Dark,Metal);
+            }
+            foreach(var p in new[]{joint,top})
+            {
+                g.Disc(p.x,p.y,p.z,.045f,.084f,Dark,Metal);
+                g.Disc(p.x,p.y,p.z-.044f,.021f,.01f,0xc69d66,Metal);
+            }
+            var lip=V(-2.12f,1.795f,1.67f);
+            g.Taper(top,lip,.059f,.162f,0x306268,Metal,32);
+            g.Rod(lip,lip-V(0,.014f,.004f),.164f,0xe2ba77,Metal,32);
+            g.Rod(lip-V(0,.015f,.005f),lip-V(0,.022f,.007f),.151f,0xffefbf,Emissive,32);
         }
 
         void Plant(float x,float y,float z,float scale)

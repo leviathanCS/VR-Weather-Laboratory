@@ -2,10 +2,16 @@ Shader "WeatherLab/Observatory"
 {
     Properties
     {
+        _Parquet("Oak parquet",2D)="white" {}
+        _ParquetARM("Parquet ARM",2D)="white" {}
+        _ParquetNormal("Parquet normals",2D)="gray" {}
+        _Veneer("Oak veneer",2D)="white" {}
         _ARM("Occlusion Roughness Metal",2D)="white" {}
         _NormalGL("Normal",2D)="gray" {}
         _Noise("Noise", 2D) = "gray" {}
         _LakeMirror("Lake reflection", 2D) = "black" {}
+        _SunDepth("Window depth", 2D) = "white" {}
+        _SunMapped("Desktop shadows", Float) = 0
     }
     SubShader
     {
@@ -19,11 +25,16 @@ Shader "WeatherLab/Observatory"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            sampler2D _Parquet, _ParquetARM, _ParquetNormal, _Veneer;
             sampler2D _Noise, _ARM, _NormalGL;
             float4 _WeatherExtra; // clouds, snowfall, snow cover and eastward wind component
             float4 _Station; // tablet, storm, water, limited supply
             float _Fidelity;
             sampler2D _LakeMirror;
+            sampler2D _SunDepth;
+            float4 _SunDepth_TexelSize;
+            float4x4 _LightSpace;
+            float _SunMapped;
             float4 _Climate; // day, sunset, extinction, rain
             float4 _Solar;   // direction and flash
             float4 _Breeze;  // speed, wetness, hour, simulation time
@@ -49,15 +60,20 @@ Shader "WeatherLab/Observatory"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(a);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                if(a.uv.x==15)
+                {
+                    float stepPhase=sin(_Breeze.w*5+unity_ObjectToWorld._m03*.33);
+                    a.pos.z+=sign(a.pos.x)*(.32*stepPhase-.14)*saturate(1-a.pos.y/.72);
+                }
                 o.p = TransformObjectToWorld(a.pos);
                 if (a.uv.x==13)
                 {
                     float bend=sin(_Breeze.w*2.7+o.p.z*.15+o.p.x*.22);
-                    o.p.x+=_WeatherExtra.w*_Breeze.x*(.2+.22*bend)*saturate((o.p.y+21)/9);
+                    o.p.x+=_WeatherExtra.w*_Breeze.x*(.2+.22*bend)*saturate((o.p.y+26)/9);
                 }
                 o.n = TransformObjectToWorldNormal(a.n);
                 o.pos = TransformWorldToHClip(o.p);
-                o.type = a.uv.x;
+                o.type = a.uv.x==15?3:a.uv.x;
                 o.c = a.c;
                 return o;
             }
@@ -101,6 +117,29 @@ Shader "WeatherLab/Observatory"
                 float r = noise(floor(uv)+.5);
                 float2 d = frac(uv);
                 return step(.79,r) * saturate(1-abs(d.x-.5)*4.1) * saturate(1-abs(d.y-.5)*(3+5*rnd));
+            }
+            float roomShadow(float3 p,float3 n)
+            {
+                if(_SunMapped<.5)
+                {
+                    float3 atPane=p+_Solar.xyz*(5.49-p.z)/max(.1,_Solar.z);
+                    return smoothstep(0,.08,atPane.y)*(1-smoothstep(4.13,4.22,atPane.y))*
+                        (1-smoothstep(7.7,7.88,abs(atPane.x)));
+                }
+                float3 pos=mul(_LightSpace,float4(p+n*.034,1)).xyz+.5;
+                float lit=0;
+                [unroll] for(int j=-1;j<=1;j++)
+                [unroll] for(int k=-1;k<=1;k++)
+                {
+                    float2 uv=pos.xy+float2(j,k)*_SunDepth_TexelSize.xy;
+                    lit+=step(pos.z-.0012,tex2Dlod(_SunDepth,float4(uv,0,0)).r);
+                }
+                return lit/9;
+            }
+            float contactBox(float2 p,float2 halfSize,float radius)
+            {
+                float2 delta=max(abs(p)-halfSize,0);
+                return exp(-length(delta)/radius);
             }
             float4 frag(Varyings i):SV_Target
             {
@@ -164,7 +203,19 @@ Shader "WeatherLab/Observatory"
                     c*=.81+.38*facing+.17*(variation-.5);
                     c*=lerp(float3(1,1,1),float3(1.3,.85,.66),s*.8);
                     if(t==13) c*=.82+.24*variation;
-                    if(t==3) c*=.78+.22*saturate((p.y+21)*.24);
+                    if(t==3)
+                    {
+                        c*=.78+.22*saturate((p.y+26)*.24);
+                        float2 stoneUV=abs(n.x)>.64?p.zy:p.xy;
+                        float2 blocks=stoneUV*float2(1.31,2.85);
+                        blocks.x+=.5*frac(floor(blocks.y)*.5)*2;
+                        float2 courses=abs(frac(blocks)-.5);
+                        float masonry=.88+.16*noise(floor(blocks)+.5)-.12*smoothstep(.45,.5,max(courses.x,courses.y));
+                        float monument=step(-46.5,p.x)*step(p.x,17.2)*step(112,p.z)*step(p.z,151);
+                        c*=lerp(1,masonry,monument);
+                        float beam=.45+.55*pow(abs(sin(p.x*.39+p.z*.08)),3);
+                        c+=float3(.56,.31,.095)*monument*beam*saturate(1-d)*saturate(1-(p.y+26)/82)*saturate(i.c.r*1.8);
+                    }
                     if(t==8)
                     {
                         float seam=band(p.x/.61,.026);
@@ -175,13 +226,18 @@ Shader "WeatherLab/Observatory"
                     if(t==9)
                     {
                         // Analytic contact and directional shadow of the nave on the paving.
-                        float2 q=p.xz-float2(0,75);
-                        q=float2(dot(q,float2(.956,.292)),dot(q,float2(-.292,.956)));
+                        float2 q=p.xz-float2(-14,133);
+
                         float2 offset=float2(-6*_Solar.x,-6-12*(1-_Solar.y));
-                        float2 rect=abs(q-offset*.5+float2(2,0))-float2(20.5,8.5)-abs(offset)*.5;
+                        float2 rect=abs(q-offset*.5+float2(2,0))-float2(27,12)-abs(offset)*.5;
                         float shade=1-smoothstep(-.4,.85,max(rect.x,rect.y));
-                        float ao=exp(-length(max(abs(q+float2(2,0))-float2(20.5,8.5),0))*.46);
+                        float ao=exp(-length(max(abs(q+float2(2,0))-float2(27,12),0))*.46);
                         c*=1-.14*ao-.31*sunStrength*shade;
+                        float2 lamp=float2(p.x-(-63),frac((p.z-32)/18+.5)*18-9);
+                        float2 lampB=float2(p.x-32-round((p.z-32)/18),lamp.y);
+                        float spill=exp(-min(dot(lamp,lamp),dot(lampB,lampB))*.052);
+                        c+=float3(.46,.29,.12)*spill*(1-d)*step(23,p.z)*step(p.z,185);
+                        c*=.96+.07*noise(floor(p.xz*4)+.5);
                         float mortar=max(band(p.x/.84,.015),band(p.z/.84,.015));
                         c*=1-.16*mortar*(1-smoothstep(46,102,dist));
                         float pools=smoothstep(.48,.62,noise(p.xz*.19)+.13*noise(p.xz*1.1))*wet;
@@ -198,63 +254,72 @@ Shader "WeatherLab/Observatory"
                     float3 an=abs(n);
                     float2 uv=an.y>.66?p.xz:(an.z>.66?p.xy:p.zy);
                     float grain=noise(uv*550);
-                    float sun=saturate(dot(n,normalize(float3(-.54,.8,.42))));
-                    float ambient=.66+.16*n.y+.09*n.z-.065*n.x;
-                    float fromWindow=saturate((p.z+5)/8);
-                    float edge=saturate(min(6.19-abs(p.x),min(p.y,4.27-p.y))*3);
-                    float occlusion=lerp(.75,1,edge);
-                    float contact=length(max(float2(abs(p.x)-2.36,abs(p.z-.1)-.54),0));
+                    float sun=saturate(dot(n,_Solar.xyz));
+                    float fromWindow=saturate((p.z+5.4)/9.6);
+                    float edge=min(6.03-abs(p.x),min(p.y,4.22-p.y));
+                    float occlusion=lerp(.72,1,smoothstep(0,.39,edge));
+                    float direct=0;
+                    if(sun>.01 && d>.005) direct=sun*roomShadow(p,n)*sunStrength*(1-.64*_Climate.w);
                     if(t==5)
                     {
-                        occlusion*=.96-.46*exp(-contact*4);
-                        float2 window=p.xz-float2(-.42,3.55)*(3.45-p.z)*.2;
-                        float glint=smoothstep(.55,1.1,p.z+1.6)*smoothstep(3.9,3.68,abs(window.x));
-                        glint*=smoothstep(.035,.12,abs(abs(window.x)-1.98));
-                        c+=glint*float3(.11,.094,.069)*sunStrength;
-                        occlusion*=.85+.15*saturate((5.88-abs(p.x))*1.6);
-                        c*=.98+.046*grain;
-                        c*=1-.36*max(band(uv.x/.92,.0025),band(uv.y/.92,.0025));
+                        float2 pods=float2(abs(p.x)-2.328,p.z-.14);
+                        float2 base=p.xz-float2(0,-.17);
+                        float ao=max(contactBox(pods,float2(.55,.67),.23),contactBox(base,float2(.74,.49),.22));
+                        ao=max(ao,contactBox(float2(abs(p.x)-6.96,p.z+1.12),float2(.78,4.58),.18));
+                        occlusion=1-.71*ao;
+                        occlusion*=.69+.31*saturate((5.48-p.z)*2);
+                        float3 reflected=reflect(rd,n);
+                        float3 pane=p+reflected*(5.49-p.z)/max(.04,reflected.z);
+                        float glass=step(.02,reflected.z)*(1-smoothstep(3.4,4.3,pane.y))*
+                            (1-smoothstep(7.3,8.1,abs(pane.x)));
+                        c=LinearToSRGB(tex2D(_Parquet,uv*.29).rgb)*float3(.87,.86,.84);
+                        c+=glass*float3(.085,.095,.105)*(.13+.87*d);
                     }
                     if(t==1)
                     {
                         if(abs(p.y-.9)<.004)
                         {
-                            float2 q=float2(abs(p.x)/1.2,p.z+1.32);
-                            float2 wing=max(abs(q-float2(1.22,1.38))-float2(.52,.22),0);
-                            occlusion*=1-.44*exp(-length(wing)*7);
-                            occlusion*=1-.22*exp(-9*length(max(abs(q-float2(0,1.47))-float2(.52,.23),0)));
+                            float tank=contactBox(p.xz-float2(2.58,-.22),float2(.29,.19),.065);
+                            float plants=max(length(float2(abs(p.x-.185)-2.465,p.z-.53))-.108,0);
+                            occlusion*=1-.5*max(tank,exp(-plants*10));
                         }
-                        float2 wood=(an.y>.66?uv:uv.yx)*float2(2.4,47);
-                        float pores=noise(wood*float2(5,3));
-                        wood.y+=.4*sin(wood.x*2.7)+.09*pores;
-                        float rings=sin(wood.y*1.7+noise(wood*.33)*5);
-                        c*=.98+.03*rings+.056*(pores-.5);
-                        wood.y+=2.6*noise(float2(uv.x*.88,uv.y*4));
-                        c*=.82+.23*noise(wood)+.11*noise(wood*2.3)+grain*.025;
+                        float2 wood=an.y>.66 || abs(p.z)<.7?uv:uv.yx;
+                        c=lerp(c,LinearToSRGB(tex2D(_Veneer,wood*.75).rgb),.78);
                     }
                     if(t==10) c*=.88+.20*grain;
                     if(t==0) c*=.985+.018*noise(uv*52)+.018*grain;
                     if(t==6) c*=.95+.09*noise(uv*float2(8,390));
-                    float3 ambientColour=lerp(float3(.63,.69,.79),float3(.98,1,1.02),d);
-                    float3 light=ambient*ambientColour+sun*.26*sunStrength;
-                    light+=float3(.14,.125,.095)*(.67+.33*(1-d));
-                    light+=float3(.14,.20,.245)*fromWindow*(.28+sunStrength)*(.32+.68*saturate(n.z+.4));
-                    float lamp = exp(-1.6*dot(p.xz-float2(-2.4,.13),p.xz-float2(-2.4,.13)));
-                    light+=float3(.26,.17,.08)*lamp;
-                    light+=float3(.33,.096,.018)*s*fromWindow;
-                    c*=occlusion*min(light,1.13)*(1-.09*rain);
+                    float3 ambientColour=lerp(float3(.48,.57,.72),float3(.84,.9,.98),d);
+                    float3 light=(.63+.13*n.y+.07*n.z)*ambientColour;
+                    float2 toRail=float2(4.87-abs(p.x),4.01-p.y);
+                    float rail=exp(-abs(toRail.x)*1.6/(.35+.48*max(0,toRail.y)));
+                    light+=float3(.34,.35,.34)*rail*(.55+.45*n.y);
+                    light+=float3(.16,.18,.21)*(.65+.35*n.y);
+                    light+=float3(.24,.29,.32)*fromWindow*sunStrength*(.44+.56*saturate(n.z+.4));
+                    float3 warm=lerp(float3(1,.86,.65),float3(1,.48,.19),s);
+                    light+=warm*(direct*.98+.35*s*fromWindow);
+                    float3 toLamp=float3(-2.56,1.78,.37)-p;
+                    toLamp.z-=.36*max(0,toLamp.y);
+                    float lamp=exp(-3.6*dot(toLamp.xz,toLamp.xz))*saturate(toLamp.y*3);
+                    light+=float3(.86,.56,.27)*lamp*(1-.54*d)*(.6+.4*n.y);
+                    c*=occlusion*light*(1-.09*rain);
                     float fresnel=pow(1-saturate(dot(-rd,n)),3);
+                    float3 spec=reflect(rd,n);
+                    float railHit=abs(abs(p.x+spec.x*(4.01-p.y)/max(.025,spec.y))-4.87);
+                    float strip=step(.025,spec.y)*exp(-railHit*(t==6?6:2.4));
+                    c+=strip*float3(.8,.92,1)*occlusion*(t==6?.25:t==5?.12:.058);
+                    if(t==1) c+=.09*fresnel+.075*strip;
                     if(t==6 || t==5)
                     {
-                        float2 texcoord=uv*(t==5?.74:1.55);
-                        float3 arm=tex2D(_ARM,texcoord).rgb;
-                        float2 relief=tex2D(_NormalGL,texcoord).xy*2-1;
+                        float2 texcoord=uv*(t==5?.29:1.55);
+                        float3 arm=t==5?tex2D(_ParquetARM,texcoord).rgb:tex2D(_ARM,texcoord).rgb;
+                        float2 relief=(t==5?tex2D(_ParquetNormal,texcoord).xy:tex2D(_NormalGL,texcoord).xy)*2-1;
                         float3 normal=normalize(n+(t==5?float3(relief.x,0,relief.y):float3(relief,0))*.22);
-                        float3 eye=-rd,L=normalize(float3(-.44,.78,.34)),H=normalize(eye+L);
+                        float3 eye=-rd,L=_Solar.xyz,H=normalize(eye+L);
                         float nl=saturate(dot(normal,L)),nv=max(.04,saturate(dot(normal,eye)));
                         float nh=saturate(dot(normal,H)),vh=saturate(dot(eye,H));
                         float rough=.35+.52*arm.g;
-                        float metal=t==5?.24:.48+.44*arm.b;
+                        float metal=t==5?0:.48+.44*arm.b;
                         float a2=rough*rough*rough*rough;
                         float den=nh*nh*(a2-1)+1;
                         float D=a2/(3.141593*den*den);
@@ -263,17 +328,14 @@ Shader "WeatherLab/Observatory"
                         float3 F0=lerp(.04,c,metal);
                         float3 F=F0+(1-F0)*pow(1-vh,5);
                         c*=lerp(.82,1,arm.r);
-                        c+=D*G*F/(4*nv)*(.18+.45*sunStrength)+fresnel*.09;
-                        if(t==5)
-                        {
-                            float lane=abs(abs(p.x)-3.72);
-                            c+=float3(.025,.17,.27)*exp(-lane*4);
-                            c+=float3(.015,.055,.094)*exp(-abs(p.x)*1.6-abs(p.z+1));
-                        }
+                        c+=D*G*F/(4*nv)*(.09+.65*direct)+fresnel*.09;
                     }
                     c+=float3(.012,.065,.11)*exp(-abs(p.y-4)*2.2);
                     c+=_Station.y*float3(.17,.032,.006)*(.5+.5*sin(_Time.y*3))*saturate(p.y*.35);
                     if(t!=5) c+=.012*(grain-.5);
+                    // Soft highlight roll-off retains detail on pale enamel in sunlight.
+                    float3 excess=max(0,c-.75);
+                    c=min(c,.75)+excess/(1+excess*3.4);
                     c+=flash*fromWindow*.16;
                 }
                 if (_Climate.w>0 && GetCameraPositionWS().y>0 && (t==3 || t==4 || t==8 || t==9 || t>=11))
