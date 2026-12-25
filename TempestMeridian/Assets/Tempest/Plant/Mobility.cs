@@ -1,0 +1,143 @@
+using UnityEngine;
+using static Tempest.RainTrial;
+
+namespace Tempest
+{
+    // One stationary tracking origin per blink. The headset's own rotation and
+    // vertical movement remain untouched between arrivals.
+    public sealed partial class Station
+    {
+        LineRenderer arc;
+        Transform landing;
+        bool plotting,validFloor,blink,closeUp,ignoreStick;
+        Vector3 landingFeet;
+        float landingYaw;
+        int approach=-1;
+        const int Segments=24;
+        readonly Vector3[] curve=new Vector3[Segments+1];
+
+        void MakeArc()
+        {
+            arc=Art.Node(transform,"Teleport parabola",Vector3.zero).gameObject.AddComponent<LineRenderer>();
+            arc.sharedMaterial=Art.Glow("81EBF9");
+            arc.startWidth=.008f;arc.endWidth=.023f;
+            arc.useWorldSpace=true;arc.positionCount=Segments+1;arc.enabled=false;
+            arc.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            arc.receiveShadows=false;
+            var target=guideParts.Part("Landing",Vector3.zero);landing=target.Root;
+            target.Ring(Vector3.zero,Vector3.up,.224f,.009f,0x68FFE0,true);
+            target.Ring(Vector3.zero,Vector3.up,.174f,.003f,0x68FFE0,true);
+            for(int s=-1;s<2;s+=2)target.Rod(Vector3.forward*.14f,new Vector3(.075f*s,0,.053f),.012f,0xE2FFFA,true,8);
+            landing.gameObject.SetActive(false);
+        }
+        void CancelArc()
+        {
+            if(arc)arc.enabled=false;
+            if(landing)landing.gameObject.SetActive(false);
+            plotting=false;validFloor=false;
+        }
+        static bool Passable(Vector3 from,Vector3 end)
+        {
+            if((end-from).sqrMagnitude<.054f || !ClearAisle(end.x,end.z))return false;
+            if(Mathf.Abs(Mathf.Abs(end.x)-4)<.36f)return false;
+            if(end.z< -4.18f||end.z> -2.22f)return false;
+            for(int j=1;j<=16;j++)
+            {
+                Vector3 p=Vector3.Lerp(from,end,j/16f);
+                if(!ClearAisle(p.x,p.z))return false;
+            }
+            return true;
+        }
+        bool PointFloor(Hand h,Vector2 stick,Ray ray,bool cancel)
+        {
+            if(ignoreStick)
+            {
+                if(stick.magnitude<.25f)ignoreStick=false;
+                return false;
+            }
+            if(cancel||Calibrating||paused||spot==3||training==3||hands[0].Held>=0||hands[1].Held>=0)
+            {
+                if(plotting){CancelArc();ignoreStick=true;}
+                return false;
+            }
+            if(!plotting)
+            {
+                if(stick.y<.64f)return false;
+                plotting=true;h.Pulse(.12f);
+            }
+            if(stick.y<-.32f){CancelArc();ignoreStick=true;return true;}
+            if(stick.magnitude<.28f)
+            {
+                if(validFloor)
+                {
+                    Vector3 feetTarget=landingFeet;
+                    Travel(feetTarget.x< -4?0:feetTarget.x>4?1:2);
+                    blink=true;landingFeet=feetTarget;landingYaw=Eye.transform.eulerAngles.y;
+                    h.Pulse(.31f);
+                }
+                else h.Pulse(.08f);
+                CancelArc();return true;
+            }
+            Vector3 from=ray.origin;
+            Vector3 velocity=ray.direction*7.7f;
+            velocity.y=Mathf.Min(velocity.y,3.8f);
+            float duration=(velocity.y+Mathf.Sqrt(velocity.y*velocity.y+19.6f*Mathf.Max(.015f,from.y-.028f)))/9.8f;
+            for(int i=0;i<=Segments;i++)
+            {
+                float time=duration*i/Segments;
+                curve[i]=from+velocity*time-Vector3.up*(4.9f*time*time);
+            }
+            Vector3 p=curve[Segments];
+            Vector3 start=Eye.transform.position;start.y=0;p.y=0;
+            validFloor=Passable(start,p)&&ray.direction.y<.51f;
+            arc.enabled=true;
+            arc.sharedMaterial=Art.Glow(validFloor?"74FFE0":"FF7644");
+            arc.SetPositions(curve);landing.gameObject.SetActive(validFloor);
+            if(validFloor)
+            {
+                landing.SetPositionAndRotation(p+Vector3.up*.034f,Quaternion.Euler(0,Eye.transform.eulerAngles.y,0));
+                landingFeet=p+Vector3.up*1.6f;
+            }
+            if(h.Line){h.Line.localScale=Vector3.zero;h.Tip.localScale=Vector3.zero;}
+            return true;
+        }
+        void QuickApproach()
+        {
+            if(Calibrating||training==3){Travel(Recommended());return;}
+            int next=trial.Next;
+            if(spot==3){Travel(2);return;}
+            if(next>=0&&Zone[next]!=spot) { Travel(Zone[next]);return; }
+            if(next<0&&trial.Guided&&trial.Task.Visit){Travel(3);return;}
+            if(closeUp){Travel(spot);return;}
+            int id=hands[0].Hot>=0?hands[0].Hot:hands[1].Hot>=0?hands[1].Hot:next;
+            if(id<0||Zone[id]!=spot){Travel(Recommended());return;}
+            Travel(spot);approach=id;
+        }
+        void Location(int target)
+        {
+            closeUp=false;
+            if(blink)
+            {
+                feet=landingFeet;closeUp=feet.z> -2.64f||feet.z< -3.96f;
+            }
+            else if(approach>=0 && Zone[approach]==target)
+            {
+                Vector3 p=trial.Point(approach);
+                if(Portable(approach)||approach==Hose)
+                    p=Vector3.Lerp(p,Origin(target)+Rotate(target,Target(approach)),.43f);
+                feet.x=p.x;
+                feet.z=Back(target)?-4.24f:-2.265f;
+                closeUp=true;
+            }
+            if(xr)feet.y+=career.HeightOffset*.08f;
+            approach=-1;
+        }
+        float ArrivalYaw=>blink?landingYaw:spot==3&&town==2?-32:Back(spot)?180:0;
+        void SyncOrientation()
+        {
+            if(!xr||paused||!aligned||Calibrating||transition>0)return;
+            Vector3 d=hud.position-Eye.transform.position;
+            if(d.sqrMagnitude<.16f||d.sqrMagnitude>2.56f||Vector3.Angle(hud.forward,Eye.transform.forward)>78)FitGuide();
+        }
+    }
+}
