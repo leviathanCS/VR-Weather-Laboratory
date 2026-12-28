@@ -19,7 +19,7 @@ namespace Tempest
         static Vector3 Plot(float x,float z,float rise=0)=>V(x,Ground+rise,z);
 
         // Eyes remain level at each stop. The third lookout faces 32° west.
-        public Vector3 Viewpoint(int index)
+        Vector3 ScenicPoint(int index)
         {
             if(index==0)return city==9?V(0,1.58f,3.434f):V(0,1.58f,4);
             if(index==1)
@@ -225,6 +225,7 @@ namespace Tempest
         // watertight perimeter. A constant radius would make distant hills repetitive.
         void Mound(int side,int cap,Vector3 p,float w,float d,float height,float shoulder=.38f,float warp=.11f,int count=17)
         {
+            if(height>.31f&&p.y<1.1f)Footprint(p,w*.79f,d*.79f,Solid,true);
             Vector3 Edge(int i)
             {
                 float a=i%count*Mathf.PI*2/count;
@@ -242,6 +243,7 @@ namespace Tempest
 
         void Pool(int water,Vector3 center,float w,float d,int shore)
         {
+            Footprint(center,w*.94f,d*.94f,Water,true);
             Mound(shore,shore,center,w,d,.019f,.952f);
             Mound(water,water,center+Y*.018f,w*.93f,d*.93f,.009f,.982f);
         }

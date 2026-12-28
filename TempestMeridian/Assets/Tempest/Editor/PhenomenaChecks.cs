@@ -17,6 +17,17 @@ namespace Tempest.Editor
             for(int i=0;i<Mathf.RoundToInt(seconds*20);i++)t.Tick(.05f,false,false);
         }
 
+        // A commissioned machine with the real coils and rotor. Leave the
+        // radar unconfirmed so a weather test can never settle a mission.
+        static RainTrial TestTank(int map=0,Career book=null)
+        {
+            book??=new Career();
+            book.Started=true;
+            book.Installed|=(1<<3)|(1<<5);
+            return new RainTrial(false,map,book,(map+1)*Career.PerCity-1)
+                {Armed=true,Uncovered=true,TargetSet=false};
+        }
+
         static void Mix(RainTrial t,int temperature,int humidity,int clouds,int wind,int charge)
         {
             t.Change(RainTrial.Heat,temperature*.01f);
@@ -39,7 +50,7 @@ namespace Tempest.Editor
 
         static void Discover(Career book,int id,int map,int hour,int temperature,int humidity,int clouds,int wind,int charge=0)
         {
-            var t=new RainTrial(true,map,book);
+            var t=TestTank(map,book);
             t.Sky.Hour=hour;
             if(id==BlackIce || id==DoubleBow)
             {
@@ -97,12 +108,12 @@ namespace Tempest.Editor
 
             // Finish the catalogue through actual controls, including simultaneous
             // discoveries when a charged vortex develops into a flood.
-            var snow=new RainTrial(true,1,career);
+            var snow=TestTank(1,career);
             Mix(snow,12,75,75,80,0);
             Pull(snow);
             Wait(snow,2);
             Check(Forecast.Has(snow.Sim.ActiveMask,Forecast.Blizzard),"blizzard with snow");
-            var vortex=new RainTrial(true,0,career);
+            var vortex=TestTank(0,career);
             Mix(vortex,64,95,95,90,90);
             Pull(vortex);
             Wait(vortex,10);
@@ -110,14 +121,14 @@ namespace Tempest.Editor
                 Forecast.Has(vortex.Sim.ActiveMask,Forecast.Flood),"flood and vortex");
             Check(career.Found==(1<<30)-1 && career.Credits==30*60,"complete catalogue without extra payments");
 
-            var probe=new RainTrial(true,8);
+            var probe=TestTank(8);
             Mix(probe,12,25,15,20,60);
             probe.Sky.Hour=12;
             Check(!Forecast.Has(probe.PreviewMask,Aurora),"daylight gate");
             probe.Sky.Hour=23;
             Check(!Forecast.Has(Evaluate(probe.Sim.Dial,0,5,23,false),Aurora),"regional gate");
             Check(!Forecast.Has(Evaluate(new[]{24,80,50,10,0},0,0,10,false),BlackIce),"dry roads");
-            var late=new RainTrial(true);
+            var late=TestTank();
             Mix(late,68,75,75,10,0);
             Pull(late);
             Wait(late,4);

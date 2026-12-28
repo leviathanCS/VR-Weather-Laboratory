@@ -372,9 +372,9 @@ namespace Tempest
             }
             cover.Box(V(0,-.055f,-.538f),V(.247f,.109f,.027f),Ink);
             cover.Rod(V(-.111f,-.058f,-.571f),V(.111f,-.058f,-.571f),.032f,Amber,false,12);
-            cover.Label("OTEVŘÍT",V(0,-.202f,-.538f),.066f,White);
+            cover.Label("ZVEDNOUT",V(0,-.202f,-.538f),.066f,White);
             Plate(f,V(-.73f,2.216f,.032f),.957f,.227f,Iron,Ink);
-            manifest=f.Label("SKLAD",V(-.73f,2.22f,-.028f),.067f,Amber);
+            manifest=f.Label("",V(-.73f,2.22f,-.028f),.064f,Amber);
 
             Plate(f,V(.752f,1.376f,.007f),1.397f,2.028f,Alloy,Iron);
             Plate(f,V(.43f,1.40f,-.074f),.643f,.448f,Slate,Ink);
@@ -414,47 +414,244 @@ namespace Tempest
 
         static Vector3 Rack(int i)=>V(.257f+i%4*.328f,2.188f-i/4*.29f,-.105f);
 
-        static void Module(Forge g,int index)
+        // A shared plug fits the lift, the installation slot and the store.
+        // Each machine stays a single rigid mesh, including its rear contacts.
+        internal static void Module(Forge g,int index)
         {
             int c=Enamels[index];
-            g.Box(Vector3.zero,V(.436f,.248f,.158f),Slate);
-            g.Box(-.076f*Z,V(.391f,.209f,.037f),Seal);
-            g.Box(V(-.138f,0,-.103f),V(.049f,.184f,.024f),c);
+            g.Box(V(0,-.106f,0),V(.424f,.04f,.16f),Iron);
+            g.Box(V(0,-.109f,-.082f),V(.382f,.016f,.007f),c);
+            g.Box(V(0,-.106f,.081f),V(.257f,.031f,.007f),Ink);
+            for(int i=-4;i<=4;i++)
+            {
+                Vector3 p=V(i*.026f,-.106f,.086f);
+                Vector3 x=X*.007f,y=Y*.011f;
+                g.Quad(p-x-y,p+x-y,p+x+y,p-x+y,Gold);
+            }
             for(int s=-1;s<=1;s+=2)
-                g.Box(X*(.205f*s),V(.039f,.253f,.172f),c);
-            for(int i=0;i<4;i++)
-                g.Box(V(.012f+i*.042f,-.068f,-.099f),V(.027f,.012f,.012f),c,true);
-            Vector3 p=V(.026f,.022f,-.103f);
-            if(index==0||index==2||index==5)
             {
-                g.Ring(p,Z,.062f,.009f,c,false,20);
-                int blades=index==0?4:index==2?7:3;
-                for(int j=0;j<blades;j++)
+                g.Box(V(s*.203f,-.104f,0),V(.03f,.044f,.169f),Alloy);
+                g.Box(V(s*.202f,-.103f,-.086f),V(.018f,.012f,.006f),c,true);
+            }
+            switch(index)
+            {
+                case 0:Dynamo(g,c);break;
+                case 1:PumpAssembly(g,c);break;
+                case 2:Cooler(g,c);break;
+                case 3:ArcCoils(g,c);break;
+                case 4:RadarScope(g,c);break;
+                case 5:VortexFan(g,c);break;
+                case 6:Thermostat(g,c);break;
+                case 7:Reservoir(g,c);break;
+            }
+        }
+
+        static void Dynamo(Forge g,int c)
+        {
+            // Exposed copper windings between two end bells and an output shaft.
+            Vector3 p=V(0,0,-.007f);
+            g.Rod(p-.218f*X,p+.218f*X,.033f,Steel,false,12);
+            g.Rod(p-.113f*X,p+.113f*X,.067f,Copper,false,14);
+            for(int i=-3;i<=3;i++)
+            {
+                var turn=p+X*(.023f*i);
+                g.Rod(turn-X*.008f,turn+X*.008f,.077f,0xF3883D,false,14);
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                g.Box(V(s*.131f,-.062f,0),V(.081f,.059f,.125f),Seal);
+                g.Rod(p+X*(s*.088f),p+X*(s*.17f),.087f,c,false,16);
+                g.Rod(p+X*(s*.168f),p+X*(s*.188f),.062f,Iron,false,12);
+                g.Rod(p+X*(s*.102f),p+X*(s*.114f),.09f,Seal,false,16);
+                g.Box(V(s*.134f,.091f,0),V(.025f,.055f,.036f),Ink);
+            }
+            g.Box(V(0,.11f,0),V(.298f,.027f,.045f),Slate);
+            g.Box(V(0,.11f,0),V(.163f,.034f,.048f),c);
+        }
+
+        static void PumpAssembly(Forge g,int c)
+        {
+            // Inlet, raised outlet, pump housing and side filter.
+            Vector3 p=V(-.043f,.004f,0);
+            g.Rod(V(-.214f,.004f,0),V(.136f,.004f,0),.036f,Steel,false,12);
+            g.Rod(V(-.192f,.004f,0),V(-.169f,.004f,0),.053f,c,false,12);
+            g.Rod(V(-.112f,.013f,0),V(-.112f,.117f,0),.037f,c,false,12);
+            g.Rod(V(-.112f,.096f,0),V(-.112f,.123f,0),.049f,Steel,false,12);
+            g.Rod(V(-.112f,.124f,0),V(-.112f,.119f,0),.03f,Ink,false,12);
+            g.Box(p-Y*.081f,V(.113f,.033f,.118f),Iron);
+            g.Rod(p+Z*.069f,p-Z*.07f,.093f,c,false,18);
+            g.Rod(p-Z*.069f,p-Z*.087f,.076f,Marine,false,16);
+            for(int i=0;i<6;i++)
+            {
+                Vector3 bolt=p+Quaternion.AngleAxis(60*i,Z)*(Y*.061f);
+                g.Rod(bolt-Z*.085f,bolt-Z*.094f,.008f,Steel,false,6);
+            }
+            g.Rod(p-Z*.084f,p-Z*.112f,.044f,Steel,false,14);
+            g.Rod(p-Z*.11f,p-Z*.114f,.034f,Ink,false,14);
+            g.Rod(p-Z*.113f,p-Z*.116f,.023f,Cyan,true,12);
+            g.Rod(p+Z*.06f,p+Z*.082f,.05f,Alloy,false,12);
+            g.Rod(X*.135f-Y*.09f,X*.135f+Y*.098f,.054f,Blue,false,12);
+            g.Rod(X*.135f+Y*.077f,X*.135f+Y*.109f,.063f,c,false,12);
+            for(int i=-2;i<=2;i++)
+                g.Box(V(.135f,.027f*i,-.053f),V(.046f,.013f,.009f),i<=0?Cyan:Ink,i<=0);
+        }
+
+        // Two swept surfaces per blade. The blade tips are pitched forward
+        // and backed by a dark metal disc, so the hub reads clearly at distance.
+        static void Impeller(Forge g,Vector3 p,float radius,int count,int color)
+        {
+            g.Rod(p+Z*.015f,p-Z*.006f,radius,Ink,false,20);
+            for(int i=0;i<count;i++)
+            {
+                Quaternion q=Quaternion.AngleAxis(i*360f/count,Z);
+                Vector3 A(float angle,float r,float z)=>p+q*(Quaternion.AngleAxis(angle,Z)*Y*r*radius-Z*z);
+                float span=360f/count;
+                var a=A(0,.12f,.009f);
+                var b=A(-span*.23f,.58f,.012f);
+                var d=A(span*.26f,.58f,.022f);
+                var e=A(span*.63f,.12f,.009f);
+                g.Quad(e,d,b,a,color);
+                g.Quad(d,A(span*.07f,.94f,.027f),A(-span*.52f,.83f,.012f),b,color);
+            }
+            g.Rod(p-Z*.007f,p-Z*.028f,radius*.285f,Alloy,false,12);
+            g.Rod(p-Z*.025f,p-Z*.033f,radius*.16f,color,true,8);
+        }
+
+        static void Cooler(Forge g,int c)
+        {
+            g.Box(V(0,.011f,.008f),V(.388f,.21f,.128f),Blue);
+            for(int i=-6;i<=6;i++)
+                g.Box(V(i*.026f,.011f,.076f),V(.011f,.17f,.023f),Steel);
+            for(int s=-1;s<=1;s+=2)
+            {
+                g.Box(V(s*.194f,.01f,.009f),V(.029f,.217f,.15f),c);
+                g.Box(V(0,.011f+.097f*s,-.062f),V(.36f,.01f,.015f),c,true);
+                Vector3 p=V(s*.092f,.011f,-.074f);
+                g.Rod(p+Z*.023f,p+Z*.01f,.09f,Alloy,false,20);
+                Impeller(g,p,.084f,7,c);
+            }
+        }
+
+        static void ArcCoils(Forge g,int c)
+        {
+            for(int s=-1;s<=1;s+=2)
+            {
+                var p=X*(s*.117f);
+                g.Rod(p-Y*.093f,p-Y*.041f,.071f,Slate,false,12);
+                g.Rod(p-Y*.045f,p+Y*.096f,.041f,Copper,false,12);
+                for(int i=0;i<4;i++)
                 {
-                    Vector3 a=Quaternion.AngleAxis(j*360f/blades,Z)*Y;
-                    g.Rod(p,p+a*.053f,.009f,c,true,8);
+                    var q=p+Y*(.029f*i-.045f);
+                    g.Rod(q,q+Y*.017f,.057f,c,false,12);
                 }
+                g.Rod(p+Y*.068f,p+Y*.084f,.045f,White,false,12);
+                g.Rod(p+Y*.086f,p+Y*.113f,.073f,Alloy,false,14);
+                g.Rod(p+Y*.11f,p+Y*.123f,.049f,Steel,false,12);
+                g.Box(V(s*.116f,-.078f,-.065f),V(.064f,.012f,.012f),c,true);
             }
-            else if(index==3||index==6)
+            Vector3 a=V(-.068f,.101f,0), b=V(.012f,.07f,0), d=V(-.012f,.036f,0), e=V(.065f,.095f,0);
+            g.Rod(a,b,.006f,Cyan,true,6);g.Rod(b,d,.007f,White,true,6);g.Rod(d,e,.006f,Cyan,true,6);
+        }
+
+        static void RadarScope(Forge g,int c)
+        {
+            Vector3 p=V(-.036f,.012f,0);
+            g.Box(V(0,-.067f,0),V(.31f,.042f,.08f),Iron);
+            g.Rod(p+Z*.077f,p-Z*.067f,.109f,Green,false,20);
+            g.Rod(p-Z*.063f,p-Z*.078f,.102f,Steel,false,20);
+            g.Rod(p-Z*.077f,p-Z*.086f,.095f,Ink,false,20);
+            g.Rod(p+Z*.071f,p+Z*.087f,.063f,Seal,false,14);
+            var screen=p-Z*.09f;
+            for(int i=1;i<=2;i++)g.Ring(screen,Z,.037f*i,.0024f,Green,true,16);
+            g.Box(screen,V(.18f,.003f,.004f),Green,true);
+            g.Box(screen,V(.003f,.18f,.004f),Green,true);
+            g.Rod(screen-Z*.006f,screen+V(.066f,.058f,-.006f),.0035f,c,true,6);
+            g.Rod(screen+V(-.036f,-.036f,0),screen+V(-.036f,-.036f,-.01f),.007f,c,true,8);
+            for(int i=0;i<3;i++)
             {
-                for(int k=-3;k<=3;k++)
-                    g.Rod(p+V(k*.022f,-.043f,0),p+V(k*.022f,.054f,0),.007f,c,true,8);
+                var basePoint=V(.095f+i*.031f,-.057f,0);
+                g.Rod(basePoint,basePoint+Y*.051f,.015f,c,false,8);
+                g.Rod(basePoint+Y*.05f,basePoint+Y*(.091f+i*.043f),.007f,Steel,false,8);
             }
-            else
+        }
+
+        static void VortexFan(Forge g,int c)
+        {
+            var p=V(0,.009f,-.008f);
+            g.Rod(p+Z*.089f,p-Z*.065f,.117f,c,false,20);
+            g.Rod(p+Z*.083f,p+Z*.096f,.077f,Iron,false,16);
+            Impeller(g,p-Z*.07f,.106f,11,c);
+            for(int s=-1;s<=1;s+=2)
             {
-                for(int k=-1;k<=1;k++)
-                {
-                    g.Rod(p+V(k*.048f,-.047f,0),p+V(k*.048f,.047f,0),.02f,c,false,10);
-                    g.Rod(p+V(k*.048f,.019f,0),p+V(k*.048f,.032f,0),.021f,White,true,10);
-                }
+                g.Box(V(.122f*s,-.042f,0),V(.072f,.095f,.095f),Seal);
+                for(int i=0;i<4;i++)
+                    g.Box(V(s*(.139f+.018f*i),-.012f-i*.009f,0),V(.012f,.174f-i*.024f,.121f),
+                        i==0?c:Alloy,false,Quaternion.AngleAxis(-s*9,Z));
+                g.Box(V(s*.127f,-.03f,-.055f),V(.04f,.011f,.018f),c,true);
             }
+        }
+
+        static void Thermostat(Forge g,int c)
+        {
+            var p=V(-.051f,.009f,0);
+            g.Box(V(.016f,-.023f,0),V(.289f,.145f,.108f),Iron);
+            g.Rod(p+Z*.071f,p-Z*.07f,.111f,c,false,20);
+            g.Rod(p-Z*.069f,p-Z*.086f,.098f,Steel,false,20);
+            g.Rod(p-Z*.085f,p-Z*.089f,.089f,White,false,20);
+            for(int i=-5;i<=5;i++)
+            {
+                Quaternion q=Quaternion.AngleAxis(i*22,Z);
+                g.Box(p+q*Y*.073f-Z*.094f,V(.008f,.02f,.007f),i<=-3?Red:i>=3?Water:Ink,false,q);
+            }
+            var needle=Quaternion.AngleAxis(-39,Z);
+            g.Box(p+needle*Y*.025f-Z*.099f,V(.01f,.086f,.008f),c,false,needle);
+            g.Rod(p-Z*.098f,p-Z*.11f,.016f,Ink,false,10);
+            g.Box(V(.125f,.011f,0),V(.091f,.213f,.142f),Seal);
+            g.Box(V(.125f,.02f,-.073f),V(.028f,.16f,.01f),White);
+            g.Box(V(.125f,-.014f,-.08f),V(.013f,.094f,.009f),c,true);
+            g.Rod(V(.125f,-.055f,-.074f),V(.125f,-.055f,-.088f),.024f,c,true,12);
+            for(int i=-1;i<=2;i++)
+                g.Box(V(.151f,i*.03f+.017f,-.074f),V(.014f,.004f,.007f),Steel);
+        }
+
+        static void Reservoir(Forge g,int c)
+        {
+            var p=V(0,-.011f,-.007f);
+            g.Rod(p-X*.17f,p+X*.17f,.083f,c,false,18);
+            for(int s=-1;s<=1;s+=2)
+            {
+                var end=p+X*(s*.167f);
+                g.Ball(end,V(.087f,.166f,.166f),c);
+                var mount=p+X*(s*.112f);
+                g.Box(mount-Y*.059f,V(.052f,.05f,.138f),Iron);
+                g.Rod(mount-X*.015f,mount+X*.015f,.088f,Alloy,false,18);
+            }
+            g.Box(V(0,-.013f,-.093f),V(.15f,.05f,.025f),Marine);
+            for(int i=-2;i<=2;i++)
+                g.Box(V(.027f*i,-.013f,-.108f),V(.02f,.028f,.01f),i<2?Cyan:Ink,i<2);
+            g.Rod(Y*.059f,Y*.103f,.021f,Steel,false,10);
+            g.Rod(Y*.102f,Y*.122f,.048f,Red,false,12);
+        }
+
+        static string GeneratorMessage(RainTrial t)
+        {
+            if(t.Blackout)
+            {
+                // The blackout lasts until restart. Show the fault only while it is present.
+                if(t.Repair==Ignition)return "OTOČ KLÍČKEM";
+                return t.FaultName;
+            }
+            if(t.Isolated)return "ODPOJENO";
+            if(!t.Sim.Fused)return "POJISTKA";
+            if(!t.Sim.Wired)return "PŘÍVOD";
+            return t.Down?"START":t.Sim.Charging?"DOBÍJENÍ":"V PROVOZU";
         }
 
         public void Draw(RainTrial t,float dt)
         {
             age+=dt;
             float step=initial?1:dt*3.1f;
-            door=Mathf.MoveTowards(door,t.PanelOpen?1:0,step);
+            door=t.GripTravel(Door)>0?t.GripTravel(Door):Mathf.MoveTowards(door,t.PanelOpen?1:0,step);
             float a=Mathf.SmoothStep(0,84,door);
             float pitch=.124f*Mathf.Cos(a*Mathf.Deg2Rad);
             float depth=.124f*Mathf.Sin(a*Mathf.Deg2Rad);
@@ -463,24 +660,36 @@ namespace Tempest
                 leaves[i].localPosition=V(-.04f,1.796f-i*pitch,-.301f-(i%2)*depth);
                 leaves[i].localRotation=Quaternion.AngleAxis(i%2==0?a:-a,X);
             }
-            latch.localPosition=V(.38f,1.796f-4*pitch,-.38f);
+            // The handle sits on the outer folds, not inside the folded shutter.
+            latch.localPosition=V(.38f,1.796f-4*pitch,-.38f-depth);
             needle.localRotation=Quaternion.AngleAxis(117-234*Mathf.Clamp01(t.Sim.Energy/t.Sim.ChargeMax),Z);
-            isolation=Mathf.MoveTowards(isolation,t.Isolated?1:0,step*2.7f);
-            breaker.localPosition=Base(Cut)-Y*(isolation*.074f);
+            isolation=t.GripTravel(Cut)>0?t.GripTravel(Cut):Mathf.MoveTowards(isolation,t.Isolated?1:0,step*2.7f);
+            breaker.localPosition=Base(Cut)+Y*(isolation*Range(Cut));
             key.localRotation=Quaternion.AngleAxis(-90*t.Key,Z);
             Show(torch,!t.Torch);
             Show(siren,t.Blackout);
             if(t.Blackout)siren.localRotation=Quaternion.AngleAxis(age*169,Y);
+            // A ray drag travels on the socket plane. Bring the pins forward
+            // while crossing the raised cabinet rails, then seat the plug again.
+            var tip=t.Local(Lead);
+            if(t.Moving==Lead)
+            {
+                // Leave room under the plug for the downward bend of the lead.
+                float side=Mathf.Min(tip.x+.565f,.485f-tip.x);
+                float sill=Mathf.Min(tip.y-1.11f,1.845f-tip.y);
+                float edge=tip.x<-.565f ? -side : Mathf.Min(side,sill);
+                float forward=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.235f,.115f,edge));
+                tip.z=Mathf.Min(tip.z,Mathf.Lerp(-.15f,-.5f,forward));
+            }
             for(int i=0;i<stock.Length;++i)
-                stock[i].localPosition=t.Local(Accessories[i]);
-            lead.Draw(LeadFeed,t.Local(Lead)-Y*.095f,t.PanelOpen||!t.Sim.Wired);
-            string message=t.Blackout?"VÝPADEK":t.Isolated?"ODPOJENO":!t.Sim.Fused?"POJISTKA":
-                !t.Sim.Wired?"PŘÍVOD":t.Down?"START":t.Sim.Charging?"DOBÍJENÍ":"V PROVOZU";
+                stock[i].localPosition=Accessories[i]==Lead?tip:t.Local(Accessories[i]);
+            lead.Draw(LeadFeed,tip-Y*.095f,t.PanelOpen||!t.Sim.Wired,true);
+            string message=GeneratorMessage(t);
             if(message!=status)
             {
                 status=message;
                 powerLabel.text=status;
-                powerLabel.color=(Color32)(t.Blackout?new Color32(255,111,85,255):
+                powerLabel.color=(Color32)(t.Blackout&&t.Repair!=Ignition?new Color32(255,111,85,255):
                     t.Down?new Color32(255,205,77,255):new Color32(105,245,190,255));
             }
 
@@ -489,16 +698,14 @@ namespace Tempest
             lift=pending?Mathf.SmoothStep(0,1,t.Delivery):Mathf.MoveTowards(lift,0,step*.42f);
             platform.localPosition=-Y*(.423f*(1-lift));
             Show(crate,pending);
-            lidAngle=Mathf.MoveTowards(lidAngle,pending&&book.Stowed?1:0,step);
+            lidAngle=t.GripTravel(Crate)>0?t.GripTravel(Crate):Mathf.MoveTowards(lidAngle,pending&&book.Stowed?1:0,step);
             lid.localRotation=Quaternion.AngleAxis(Mathf.SmoothStep(0,101,lidAngle),X);
             plug.localPosition=t.Local(Wire);
             patch.Draw(PatchFeed,t.Local(Wire)-Y*.095f,true);
             if(book.Order!=lastOrder||previousInstalled!=book.Installed)
             {
                 lastOrder=book.Order;previousInstalled=book.Installed;
-                int count=0;
-                for(int i=0;i<units.Length;i++)if(book.Has(i))count++;
-                manifest.text=pending?Career.Modules[book.Order]:"SKLAD   "+count+" / 8";
+                manifest.text=pending?Career.Modules[book.Order]:"";
             }
             for(int i=0;i<units.Length;i++)
             {
@@ -555,13 +762,23 @@ namespace Tempest
                 renderer.receiveShadows=false;
             }
 
-            public void Draw(Vector3 from,Vector3 to,bool visible)
+            public void Draw(Vector3 from,Vector3 to,bool visible,bool cabinet=false)
             {
                 renderer.enabled=visible;
                 if(!visible||to==end)return;
                 end=to;
                 Vector3 a=from-V(0,.29f,.119f);
                 Vector3 b=to-V(0,.331f,.057f);
+                if(cabinet)
+                {
+                    // Loop out past the 34 cm sill before turning up towards
+                    // the plug. The short stowed lead hangs near its cradle.
+                    float span=Mathf.Max(0,to.x-from.x);
+                    float reach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.32f,span));
+                    float bow=Mathf.Lerp(.22f,.60f,reach)+.21f*Mathf.Max(0,span-.91f);
+                    a=from-V(0,.223f,bow);
+                    b=to-V(0,.373f,.088f);
+                }
                 Vector3 axis=X;
                 for(int i=0;i<=N;i++)
                 {

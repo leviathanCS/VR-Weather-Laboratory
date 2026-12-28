@@ -29,7 +29,9 @@ namespace Tempest
                 case PaleStone:case Concrete:case 0xbfb8ab:case 0xaca38e:case 0xdbd1be:case 0xc2b7a3:case 0xb5ab9d:case 0xcac1b2:case 0x997e6c:return 219;
                 case Window:case SkyGlass:case BlueGlass:case 0x307695:return 204;
                 case 0x368559:case 0x62a747:case 0x8ec751:case 0x215b59:case 0x35786b:case 0x8bc4a7:return 190;
-                case Road:case Asphalt:case 0x344c65:return 180;
+                case Road:case Asphalt:case 0x344c65:case 0x84959d:return 180;
+                case 0xf1c47c:case 0x8cbbaf:case 0xf5e0bb:case 0xedce94:case 0xffebc9:
+                case 0xffba57:case 0xe5ddd2:case 0xd99251:case 0x68849a:return 213;
                 case 0xe68c75:case 0xdd9c76:case 0xb78464:case 0xbd7254:return 169;
                 default:return (byte)(System.Array.IndexOf(Glass,hex)>=0 ? 204 : 255);
             }
@@ -71,14 +73,19 @@ namespace Tempest
             {
                 int grain=noise.Next(-18,19),streak=(x*173%23)-11;
                 int a=(x+16*((y>>4)&1))&31,b=y&15;
-                int brick=(a<2 || b<2 ? 132:b==2?231:192+((x/32+y/16*11)*73%29))+grain;
+                int course=((x+16*((y>>4)&1))&255)/32;
+                int brick=(a<2 || b<2 ? 125:b==2?229:187+((course*17+y/16*11)*73%32))+grain;
                 int u=(x+16*((y>>5)&1))&31,v=y&31;
                 int stone=(u==0 || v==0 ? 112:u==1 || v==1 ? 224:189+(((x+16*((y>>5)&1))/32+y/32*5)*13%22))+grain;
                 int slate=(b==0||a<2 ? 86:b==1 ? 223:160+b*4+streak/2)+grain;
-                int pores=139+grain*3+streak+(noise.Next(51)==0?-38:0);
+                // A second grain scale stays visible on roads in the middle
+                // distance, where the subpixel aggregate has already mipmapped out.
+                int grit=((x>>2)*17+(y>>2)*31+((x>>3)*(y>>3)*13))%23-11;
+                int pores=140+grain*3+grit+streak/2+(noise.Next(51)==0?-38:0);
                 pixels[x+256*y]=new Color32((byte)brick,(byte)stone,(byte)pores,(byte)slate);
             }
             masonry=Atlas("Brick, paving, aggregate and roof tiles",256,256,pixels,true);
+            masonry.anisoLevel=Application.isMobilePlatform?1:2;
             paint.SetTexture("_Masonry",masonry);
         }
 

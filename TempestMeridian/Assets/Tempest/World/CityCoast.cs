@@ -68,6 +68,7 @@ namespace Tempest
         void Island(float x,float z,float w,float d)
         {
             Vector3 p=V(x,.204f,z);
+            Footprint(p,w*.77f,d*.77f,Deck,true);
             Mound(0xebc683,0xebd5ab,p,w,d,.149f,.856f,.128f,24);
             Mound(0xebd5ab,0xf6e0b0,p+Y*.147f,w*.786f,d*.791f,.009f,.862f,.128f,24);
         }
@@ -149,6 +150,7 @@ namespace Tempest
         void Boardwalk(Vector3 a,Vector3 b,float width)
         {
             Vector3 right=Vector3.Cross(Y,b-a).normalized;
+            ShoreLine(a,b,width*.35f,Deck);
             int n=Mathf.CeilToInt(Vector3.Distance(a,b)/.16f);
             for(int i=0;i<n;i++)
             {

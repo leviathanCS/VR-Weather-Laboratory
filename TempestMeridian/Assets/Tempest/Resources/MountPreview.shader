@@ -27,8 +27,10 @@ Shader "Tempest/MountPreview"
             }
             half4 frag(OutData i):SV_Target
             {
-                half sweep=step(.73,frac(i.world.y*53-_Time.y*1.25));
-                return half4(.10,.86,1,.21+.27*sweep+.36*i.rim);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float ripple=i.world.y*35-_Time.y*.85;
+                half sweep=smoothstep(.16h,.42h,abs(frac(ripple)-.5h))*(1-saturate(fwidth(ripple)*2));
+                return half4(.10,.86,1,.235+.135*sweep+.36*i.rim);
             }
             ENDHLSL
         }

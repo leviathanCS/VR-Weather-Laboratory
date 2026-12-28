@@ -57,7 +57,8 @@ Shader "Tempest/WorkshopSteel"
                 half ao=i.c.a;
                 half bevel=saturate((1-max(abs(i.n.x),max(abs(i.n.y),abs(i.n.z))))*5.0h);
                 o.c=half4(c*(c*(c*.305306h+.682171h)+.012523h),ao);
-                o.mat=half4(paint,metal,bevel,hi);
+                // Dark seals and synthetic grips stay matte even on a restored station.
+                o.mat=half4(paint,metal,bevel,smoothstep(.094h,.34h,hi));
                 return o;
             }
 
@@ -87,6 +88,7 @@ Shader "Tempest/WorkshopSteel"
                 half paint=i.mat.x;
                 half alloy=i.mat.y;
                 half bevel=i.mat.z;
+                half finish=i.mat.w;
                 half ao=i.c.a;
                 half4 sampleData;
                 UNITY_BRANCH if(tread>.5h)
@@ -99,18 +101,18 @@ Shader "Tempest/WorkshopSteel"
                 half2 grad=sampleData.rg-.5h;
                 half3 delta=lerp(half3(grad.x,grad.y,grad.x*.89h+grad.y*.73h),
                                  half3(grad.x,0,grad.y),tread);
-                n=normalize(n+delta*(.37h+worn*.19h+tread*.25h));
+                n=normalize(n+delta*(.21h+worn*.12h+tread*.28h));
                 half grime=sampleData.b-.52h;
                 half wornEdge=bevel*saturate(1.23h-sampleData.a);
-                half bare=smoothstep(.62h,.91h,sampleData.a+wornEdge*.21h)*(1-tread);
-                half oxidized=smoothstep(.59h,.77h,sampleData.a)*saturate(-grime*6)*(1-tread);
+                half bare=smoothstep(.73h,.98h,sampleData.a+wornEdge*.18h)*(1-tread)*(.19h+.81h*finish);
+                half oxidized=smoothstep(.69h,.89h,sampleData.a)*saturate(-grime*5)*(1-tread);
                 half3 plate=lerp(half3(.33,.38,.40),half3(.57,.68,.74),rank);
                 half3 metal=lerp(plate,half3(.18,.059,.019),oxidized*worn);
                 half polish=saturate(alloy*.48h+grime*.72h+rank*.33h+bare*.4h);
                 // Newer instruments retain the safety paint and acquire cleaner, brighter alloy.
                 baseCol=lerp(baseCol,plate,(1-paint)*alloy*rank*.22h);
-                baseCol*=1+grime*(.53h+worn*.57h);
-                baseCol=lerp(baseCol,metal,bare*(.55h+.37h*bevel)*worn);
+                baseCol*=1+grime*(.42h+worn*.38h);
+                baseCol=lerp(baseCol,metal,bare*(.34h+.38h*bevel)*worn);
                 baseCol*=1+sampleData.a*tread*.125h;
 
                 float x=i.wp.x-(i.wp.x< -4?-7:i.wp.x>4?7:0);
@@ -125,8 +127,8 @@ Shader "Tempest/WorkshopSteel"
                 half cove=saturate(1-wallDistance*1.3h);
                 // Both banks of cabinets cast broad and then denser contact shadows.
                 half deskDistance=max(side-1.6h,nearDesk);
-                half shadow=1-ground*(.34h*saturate(.91h-deskDistance)
-                              +.37h*saturate(1-deskDistance*5.1h));
+                half shadow=1-ground*(.32h*saturate(1.05h-deskDistance)
+                              +.45h*saturate(1-deskDistance*5.7h));
                 half enclosure=(1-.31h*cove)*(1-.24h*smoothstep(3.19h,4.0h,y));
                 half footing=1-.18h*(1-smoothstep(.03h,1.22h,y));
                 half3 tint=i.wp.x>4?half3(1,.41,.13):i.wp.x< -4?half3(.12,.75,1):half3(.30,.91,.86);
@@ -137,7 +139,7 @@ Shader "Tempest/WorkshopSteel"
                 half3 key=half3(.91,.935,1)*saturate(dot(n,half3(-.408,.756,-.51)));
                 half3 fill=half3(.55,.74,.96)*saturate(dot(n,half3(.72,.49,.48)));
                 half3 daylight=lerp(half3(.18,.29,.45),half3(1,.90,.70),day)*windowLight;
-                half3 indirect=half3(.145,.195,.25)+n.y*.052h+tint*(.045h+rank*.042h);
+                half3 indirect=half3(.149,.177,.212)+n.y*.071h+tint*(.036h+rank*.035h);
                 half3 lighting=indirect+key*(.76h+.35h*intensity)+fill*.54h
                                +daylight*(.12h+.45h*saturate(n.z+.31h*n.y));
                 // Long, angled daylight footprints from the observation window. Their
@@ -160,17 +162,20 @@ Shader "Tempest/WorkshopSteel"
                 // Rough reflection of the workshop strip lights and panoramic window.
                 half horizon=1-smoothstep(.06h,.36h,abs(reflected.y-.58h));
                 half band=1-smoothstep(.026h,.126h,abs(reflected.y-.62h));
-                half strip=1-smoothstep(.006h,.038h,abs(reflected.y-.64h));
+                // Broaden sub-pixel highlights at grazing angles. The same normal and
+                // mip footprint drive both the solid paint and its clear coat.
+                half roughness=max(.0h,1-polish);
+                half strip=1-smoothstep(.009h,.053h+.055h*roughness,abs(reflected.y-.64h));
                 half lobe=saturate(dot(reflected,half3(-.46,.65,-.60)));
                 half lobe4=lobe*lobe*lobe*lobe;
                 half spot=lobe4*lobe4;
-                half sheen=.18h+.54h*alloy+.28h*polish;
-                half3 shine=(half3(.59,.82,1.0)*(.064h*horizon+.088h*band+.16h*strip*polish)
-                         +half3(.90,.95,1)*spot*(.12h+.39h*spot*spot)
+                half sheen=(.086h+.52h*alloy+.28h*polish+.07h*paint)*(.45h+.55h*finish);
+                half3 shine=(half3(.59,.82,1.0)*(.083h*horizon+.092h*band+.105h*strip*polish)
+                         +half3(1,.95,.89)*spot*(.10h+.29h*spot*spot)
                          +daylight*saturate(reflected.z-.54h)*.22h)*sheen;
-                shine+=edge*(half3(.079,.10,.118)+tint*.084h)*(.51h+polish);
-                shine+=bevel*.026h*plate;
-                half3 col=(baseCol*lighting+shine)*enclosure*shadow*footing*ao;
+                shine+=edge*(half3(.075,.092,.115)+tint*.052h)*(.28h+.23h*finish+polish);
+                shine+=bevel*(.015h+.042h*alloy)*plate;
+                half3 col=(baseCol*lighting+shine)*enclosure*shadow*footing*ao*(.76h+.24h*ao);
                 col*=1-.15h*saturate(_TempestClimate.x);
                 half3 reflectedLED=tint*(.016h+.052h*rank+.112h*release);
                 col+=reflectedLED*(edge+.24h)*ao*intensity;

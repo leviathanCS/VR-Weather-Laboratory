@@ -103,7 +103,7 @@ namespace Tempest
                 f.Box(p+P(.497f*s,-.057f,.175f),P(.116f,.016f,.007f),Gold);
             }
             f.Box(p+P(0,-.055f,.175f),P(.368f,.055f,.013f),Ink);
-            f.Label("EMA    /    2087",p+P(0,-.054f,.185f),.039f,Warm,face);
+            f.Label("MERIDIAN",p+P(0,-.054f,.185f),.039f,Warm,face);
         }
 
         static void Coffee(Forge f)
@@ -119,7 +119,7 @@ namespace Tempest
             f.Rod(c+Y*.136f,c+Y*.1369f,.0505f,0x452713,false,24);
             f.Ring(c+Y*.137f,Y,.0462f,.0015f,0xAD774D,false,20);
             f.Ring(c-X*.058f+Y*.082f,Z,.037f,.008f,Paper,false,22);
-            f.Label("E",c+Y*.089f+Z*.058f,.047f,Rust,face);
+            f.Label("M",c+Y*.089f+Z*.058f,.047f,Rust,face);
             // Old mug stain and teaspoon laid to the right of the coaster.
             f.Ring(c+X*.126f+Y*.001f,Y,.049f,.002f,0x593824,false,20);
             Vector3 spoon=c+X*.112f+Y*.006f;

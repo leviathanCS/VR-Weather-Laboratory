@@ -257,6 +257,7 @@ namespace Tempest
             Vector3 p = V(x,Ground+rise,z);
             Cast(p,.32f*size,.36f*size,.82f*size,.66f);
             Patch(0x7a715c,p+Y*.0026f,.235f*size,.235f*size);
+            Footprint(p,BodyRadius+.095f*size,BodyRadius+.095f*size,Solid,true);
             saplings.Add((p,size,size*Range(.18f,.31f)));
         }
     }

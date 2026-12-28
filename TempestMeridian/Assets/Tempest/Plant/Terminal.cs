@@ -8,61 +8,17 @@ namespace Tempest
     {
         static readonly Vector2[] Coords={new(-117,4),new(-46,49),new(2,-3),new(-46,-44),new(-128,50),
             new(-125,-44),new(45,-42),new(113,6),new(60,54),new(129,-44)};
-        RectTransform launcher,chart;
-        Image unread;
         float changeTime;
-        Transform casing,mailLed;
+        Transform casing,routeLed;
         bool holdPad;
-        Texture2D mapTexture;
         CanvasGroup screenFade;
-        static Vector2 Pin(int i)=>new Vector2(Coords[i].x*2.83f,Coords[i].y*2.45f+24);
-        void BuildMap()
-        {
-            chart=Block(menu,0,0,960,470);
-            var view=Block(chart,0,39,957,367).gameObject.AddComponent<RawImage>();
-            view.raycastTarget=false;
-            mapTexture=new Texture2D(640,244,TextureFormat.RGBA32,false);
-            var pixels=new Color32[640*244];
-            for(int y=0;y<244;y++)for(int x=0;x<640;x++)
-            {
-                float u=x/640f,v=y/244f;
-                Vector2 pos=new Vector2((u-.5f)*957,(v-.5f)*367+39);
-                float shortest=1000;
-                for(int i=0;i<Coords.Length;i++)
-                {
-                    Vector2 diff=pos-Pin(i);diff.x*=.8f;
-                    shortest=Mathf.Min(shortest,diff.magnitude);
-                }
-                float n=Mathf.PerlinNoise(u*10,v*5)+Mathf.PerlinNoise(u*54,v*19)*.36f;
-                float alt=n+.47f-shortest/82;
-                Color32 col=alt>.58f?new Color32(59,127,116,255):alt>.34f?new Color32(38,99,97,255):alt>.26f?new Color32(91,161,146,255):alt>.11f?new Color32(24,78,91,255):new Color32(15,46,66,255);
-                if(x%48==0||y%48==0)col=Color.Lerp(col,Color.white,.09f);
-                pixels[y*640+x]=col;
-            }
-            mapTexture.SetPixels32(pixels);mapTexture.Apply(false,true);view.texture=mapTexture;
-            for(int i=0;i<10;i++)
-            {
-                Vector2 p=Pin(i);
-                KeyAt(menu,130+i,p.x,p.y,187,69,Forecast.Cities[i],25);
-
-            }
-        }
         void MakeLauncher()
         {
             screenFade=menu.gameObject.AddComponent<CanvasGroup>();
-            launcher=Block(menu,0,0,1000,688);
-            BuildBrief();
-            BuildTabs();
-        }
-        void ShowLauncher()
-        {
-            launcher.gameObject.SetActive(page==Home);chart.gameObject.SetActive(page==4);
-            unread.enabled=News||career.ChoiceDue;
-            if(page==Home)ShowBrief();
         }
         void BuildShell()
         {
-            var f=guideParts.Part("Meridian M6",Vector3.zero);casing=f.Root;
+            var f=guideParts.Part("Meridian M7",Vector3.zero);casing=f.Root;
             Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
             // The UI sits at z=0. Space all four front faces in depth so the glass
             // stays clear at a distance and when viewed obliquely in either eye.
@@ -88,7 +44,7 @@ namespace Tempest
                 else f.Ring(V(568,181,-41),Vector3.forward,11,3,0xFFEACD,true,16);
                 for(int i=-3;i<=3;i++)f.Box(V(s*300+i*18,375,-4),V(9,12,8),0x0A1820);
             }
-            var led=f.Part("Messages",V(-390,372,-8));mailLed=led.Root;
+            var led=f.Part("Mission light",V(-390,372,-8));routeLed=led.Root;
             led.Box(Vector3.zero,V(56,11,7),0xFFBC4F,true);
             var dock=guideParts.Part("Charging cradle",Origin(2)+Base(Pad));
             dock.Root.localRotation=Quaternion.Euler(8,29,0);
@@ -96,6 +52,7 @@ namespace Tempest
             dock.Box(V(0,-.148f,.016f),V(.37f,.024f,.093f),0x374C61);
             dock.Box(V(0,-.148f,-.032f),V(.086f,.005f,.004f),0x63FFCE,true);
             dock.Label(GameTitle.Name,V(0,-.19f,.01f),.031f,0xC5F5EA);
+            dock.Label(GameTitle.Subtitle,V(0,-.224f,.01f),.0165f,0xA6D3DC);
         }
         void PadFrame()
         {
@@ -104,14 +61,14 @@ namespace Tempest
             {
                 casing.SetPositionAndRotation(hud.position,hud.rotation);
                 casing.localScale=hud.lossyScale;
-                screenFade.alpha=.32f+.68f*Mathf.SmoothStep(0,1,(now-changeTime)*7);
+                screenFade.alpha=.82f+.18f*Mathf.SmoothStep(0,1,(now-changeTime)*10);
             }
             else
             {
                 casing.SetPositionAndRotation(trial.Point(Pad),Quaternion.Euler(8,29,0));
                 casing.localScale=Vector3.one*.000342f;
             }
-            mailLed.gameObject.SetActive(Mail);
+            routeLed.gameObject.SetActive(career.Started && !trial.Guided);
         }
         void FollowPad(Hand h)
         {
@@ -119,11 +76,15 @@ namespace Tempest
             var z=h.Palm-eye;
             if(z.sqrMagnitude<.008f)return;
             var q=Quaternion.LookRotation(z,Vector3.up);
-            var pos=h.Palm+q*new Vector3(h==hands[0]?.183f:-.183f,.045f,.021f);
+            var pos=h.Palm+q*new Vector3(h==hands[0]?.202f:-.202f,.045f,.021f);
             var delta=pos-eye;
-            pos=eye+delta.normalized*Mathf.Clamp(delta.magnitude,.31f,.76f);
+            pos=eye+delta.normalized*Mathf.Clamp(delta.magnitude,.34f,.76f);
+            // Soften tracking jitter when reading. A pickup, re-centre or large
+            // hand movement must still place the screen immediately.
+            if((pos-hud.position).sqrMagnitude<.0016f)
+                pos=Vector3.Lerp(hud.position,pos,1-Mathf.Exp(-46*Time.unscaledDeltaTime));
             hud.SetPositionAndRotation(pos,Quaternion.LookRotation(pos-eye,Vector3.up));
-            hud.localScale=Vector3.one*.000359f;
+            hud.localScale=Vector3.one*.000377f;
         }
         // One press per approach, with a larger release plane to tolerate hand jitter.
         bool TouchScreen(Hand h,float grip,float trigger)
@@ -148,7 +109,9 @@ namespace Tempest
             p=hud.InverseTransformPoint(index);
             float dz=p.z*hud.lossyScale.z;
             if(dz<-.032f||Mathf.Abs(p.x)>622||Mathf.Abs(p.y)>420){h.Contact=false;return false;}
-            if(dz> .055f||dz<-.006f)return h.Contact;
+            if(dz>.055f||dz<-.006f)return h.Contact;
+            // Do not fire a second command when a ray click crosses the same key.
+            if(h.Down&&!h.Contact)return false;
             var tap=new Ray(index-hud.forward*.09f,hud.forward);
             h.Button=FindButton(tap,out _);
             h.Line.localScale=h.Tip.localScale=Vector3.zero;

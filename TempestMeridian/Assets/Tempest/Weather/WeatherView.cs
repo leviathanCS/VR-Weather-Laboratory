@@ -8,7 +8,7 @@ namespace Tempest
     {
         public event System.Action Lightning;
         public Vector3 StrikePosition => transform.TransformPoint(strike[8]);
-        public Vector3 TornadoPosition => transform.TransformPoint(FunnelPoint(0, .4f, 0, 0, 0));
+        public Vector3 TornadoPosition => transform.TransformPoint(FunnelAxis(.4f));
 
         readonly WeatherGeometry geometry = new WeatherGeometry();
         readonly System.Random random = new System.Random(70185);
@@ -42,6 +42,9 @@ namespace Tempest
         Texture2D surface;
         Vector4 climate = new Vector4(.28f, 0, 0, 0);
         float time, travel, twist, nextBolt, flash, glassWet, daylight = 1;
+        float stormShade = -1;
+        Vector3 vortexBase;
+        float vortexHeight;
         Vector2 direction = Vector2.right, displacement;
         int meshQuality = -1;
         Front front;
@@ -56,7 +59,13 @@ namespace Tempest
         static readonly int Eye = Shader.PropertyToID("_TempestEye");
         static readonly int Strike = Shader.PropertyToID("_TempestStrike");
         Vector4 previousClock = Vector4.negativeInfinity;
-        public void Regional(Front front) => this.front = front;
+        public void Regional(Front front)
+        {
+            if(this.front==front)return;
+            this.front=front;
+            stormShade=-1;
+            flash=glassWet=0;
+        }
         Vector4 previousLight = Vector4.negativeInfinity;
 
         public static float WaterHeight(float flood) => flood <= 0 ? .22f : .24f + .93f * flood;
@@ -133,9 +142,17 @@ namespace Tempest
             float wet = .34f * rain + .19f * snow + .48f * thunder + .24f * tornado;
             float coverage = front == null ? 1 : Mathf.Lerp(.5f, 1, Mathf.InverseLerp(4, 17, front.Radius));
             float darkness = Mathf.Clamp01(.22f * (1 - sun) + coverage * (.71f * climate.x * climate.x + wet));
+            // Field refreshes are deliberately less frequent on headsets.
+            // Ease their light contribution while keeping local lightning responsive.
+            stormShade = stormShade < 0 ? darkness :
+                Mathf.Lerp(stormShade,darkness,1-Mathf.Exp(-dt*7f));
+            darkness=stormShade;
             float water = WaterHeight(flood);
-            var foot=FunnelPoint(0,0,0,0,water);
-            Shader.SetGlobalVector(Cyclone,new Vector4(foot.x,foot.y,foot.z,tornado));
+            vortexBase=front==null ?
+                new Vector3(2.7f+1.28f*Mathf.Sin(time*.57f),Mathf.Max(.35f,water),8.85f+1.14f*Mathf.Cos(time*.42f)) :
+                new Vector3(front.Center.x+.32f*Mathf.Sin(time*.57f),Mathf.Max(.35f,water),Mathf.Max(2.4f,front.Center.y)+.27f*Mathf.Cos(time*.42f));
+            vortexHeight=front==null?7.65f:Mathf.Clamp(4.29f+.146f*front.Center.y,4.68f,7.65f);
+            Shader.SetGlobalVector(Cyclone,new Vector4(vortexBase.x,vortexBase.y,vortexBase.z,tornado));
             float flashPower = UpdateBolt(dt, thunder);
             Shader.SetGlobalVector(Strike,new Vector4(strike[12].x,strike[12].y,strike[12].z,flashPower));
             launch.Tick(dt,front,quality,time,flashPower);
@@ -160,13 +177,14 @@ namespace Tempest
                     new Color(.014f, .163f, .287f), darkness));
             }
             float residualWind = front == null ? 0 : front.PrevWind;
-            effects.renderer.enabled = flash > 0 || wind > .25f || residualWind > .25f || tornado > 0 || rain > .005f;
+            bool showResidual=residualWind>.25f && (front.PrevCenter-front.Center).sqrMagnitude>4f;
+            effects.renderer.enabled = flashPower > .001f || wind > .25f || showResidual || tornado > 0 || rain > .005f;
             if (!effects.renderer.enabled) return;
             if (wind > .25f) Gusts((wind - .25f) / .75f, darkness, false);
-            if (residualWind > .25f && (front.PrevCenter - front.Center).sqrMagnitude > 4f)
+            if (showResidual)
                 Gusts((residualWind - .25f) / .75f, darkness, true);
             if (rain > 0) Ripples(rain, Mathf.Max(water, .22f + .1f * climate.w), darkness);
-            if (tornado > 0) Funnel(tornado, water);
+            if (tornado > 0) Funnel(tornado);
             if (flash > 0)
             {
                 Bolt(strike, .048f, flashPower);
@@ -245,13 +263,12 @@ namespace Tempest
 
         float UpdateBolt(float dt, float thunder)
         {
-            if (thunder <= 0)
+            flash = Mathf.Max(0, flash - dt);
+            if (thunder <= 0 && flash<=0)
             {
                 nextBolt = .05f;
-                flash = 0;
                 return 0;
             }
-            flash = Mathf.Max(0, flash - dt);
             // Integrate the current setting, so a quick increase takes effect
             // without waiting for a long interval from the preceding setting.
             nextBolt -= dt / Mathf.Lerp(6.6f, 2.25f, thunder);
@@ -284,11 +301,13 @@ namespace Tempest
                 Lightning?.Invoke();
             }
             // One short local glow, then a soft fade. No full-screen whiteout.
-            return Mathf.SmoothStep(0, 1, flash / .29f) * (.5f + .5f * thunder);
+            float rise=Mathf.SmoothStep(0,1,(.33f-flash)/.045f);
+            return rise * Mathf.SmoothStep(0, 1, flash / .285f) * (.45f + .48f * thunder);
         }
 
         void Bolt(Vector3[] points, float width, float pulse)
         {
+            if(pulse<=.001f)return;
             Vector3 view = viewer.transform.position - points[0];
             Vector3 size = new Vector3(-view.z,0,view.x).normalized * (width * pulse);
             Vector3 offset = view.normalized * .009f;
@@ -372,22 +391,22 @@ namespace Tempest
             }
         }
 
-        Vector3 FunnelPoint(float angle, float height, float scale, float radius, float water)
+        // One axis and radius per row. All its facets share the same centre,
+        // with no per-vertex re-evaluation of the time and ground position.
+        Vector3 FunnelAxis(float height)
         {
-            float x = 2.7f + 1.28f * Mathf.Sin(time * .57f) + .57f * Mathf.Sin(5.1f * height + time) * height;
-            float ceiling = front==null?7.65f:Mathf.Clamp(4.29f+.146f*front.Center.y,4.68f,7.65f);
-            float y = Mathf.Lerp(Mathf.Max(.35f, water), ceiling, height);
-            float z = 8.85f + 1.14f * Mathf.Cos(time * .42f) - .56f * height;
-            if (front != null)
-            {
-                x = front.Center.x + .32f * Mathf.Sin(time * .57f) + .42f * Mathf.Sin(5.1f * height + time) * height;
-                z = Mathf.Max(2.4f, front.Center.y) + .27f * Mathf.Cos(time * .42f) + .24f * height;
-            }
-            float r = (.19f + .53f * height + 1.44f * height * height * height) * scale + radius;
-            return new Vector3(x + r * Mathf.Cos(angle), y, z + r * Mathf.Sin(angle));
+            return new Vector3(vortexBase.x+(front==null?.57f:.42f)*Mathf.Sin(5.1f*height+time)*height,
+                Mathf.Lerp(vortexBase.y,vortexHeight,height), vortexBase.z+(front==null?-.56f:.24f)*height);
         }
 
-        void Funnel(float intensity, float water)
+        static float FunnelRadius(float h,float scale)=>(.19f+.53f*h+1.44f*h*h*h)*scale;
+        Vector3 FunnelPoint(float angle,float height,float scale,float extra)
+        {
+            float r=FunnelRadius(height,scale)+extra;
+            return FunnelAxis(height)+new Vector3(Mathf.Cos(angle)*r,0,Mathf.Sin(angle)*r);
+        }
+
+        void Funnel(float intensity)
         {
             float scale = Mathf.Sqrt(intensity);
             Color slate = new Color(.038f, .065f, .118f), steel = new Color(.24f, .35f, .50f);
@@ -395,10 +414,12 @@ namespace Tempest
             {
                 float t = row / 16f;
                 float phase = twist * .59f - t * 3.1f;
+                Vector3 centre=FunnelAxis(t);
+                float radius=FunnelRadius(t,scale);
                 for (int i = 0; i < 15; ++i)
                 {
                     float angle = i * (Mathf.PI / 7f) + phase;
-                    upper[i] = FunnelPoint(angle, t, scale, 0, water);
+                    upper[i] = centre+new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
                     if (i == 0 || row == 0) continue;
                     float shade = .41f + .28f * Mathf.Cos(angle + 1.47f) + (i % 3) * .065f;
                     geometry.VortexQuad(lower[i - 1], lower[i], upper[i], upper[i - 1], Color.Lerp(slate, steel, shade),i,row);
@@ -412,10 +433,10 @@ namespace Tempest
                 float height = Mathf.Repeat(j * .363f + time * .158f, 1);
                 float phase = j * 2.4f + twist * (1.38f - height * .32f);
                 Color32 shade = j % 3 == 0 ? new Color(.47f, .65f, .79f) : new Color(.22f, .34f, .47f);
-                Vector3 p = FunnelPoint(phase, height, scale, .28f * scale, water);
+                Vector3 p = FunnelPoint(phase, height, scale, .28f * scale);
                 for (int i = 1; i <= 12; ++i)
                 {
-                    Vector3 q = FunnelPoint(phase + .196f * i, height - i * .0035f, scale, .28f * scale, water);
+                    Vector3 q = FunnelPoint(phase + .196f * i, height - i * .0035f, scale, .28f * scale);
                     Vector3 h = Vector3.up * (.08f * scale * Mathf.Sin(.24f * i) * Mathf.Sin(height * Mathf.PI));
                     geometry.Quad(p - h, p + h, q + h, q - h, shade);
                     p = q;
@@ -425,7 +446,7 @@ namespace Tempest
             {
                 float height = Mathf.Repeat(.382f * i + time * .26f, 1f);
                 float angle = twist + i * 2.2f;
-                Vector3 p = FunnelPoint(angle, height * .74f, scale, (.53f + (i % 7) * .11f) * scale, water);
+                Vector3 p = FunnelPoint(angle, height * .74f, scale, (.53f + (i % 7) * .11f) * scale);
                 float size = (.038f + .012f * (i % 5)) * scale * Mathf.Sin(height * Mathf.PI);
                 Vector3 x = new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), .34f) * size;
                 Vector3 y = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle), .53f) * (.63f * size);

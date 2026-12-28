@@ -13,10 +13,11 @@ namespace Tempest
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static Vector3 P(float x,float y,float z)=>new Vector3(x,y,z);
         readonly Forge root;
-        Transform aimCursor,goalArrow,alertIcon,steer,course,echo,guard,stopper,bridge,collar,ready,table,lamp,gear,coils,scan;
+        Transform aimCursor,goalArrow,steer,course,echo,guard,stopper,bridge,collar,ready,armedLight,table,lamp,gear,coils,scan;
         readonly Transform[] wire=new Transform[10], icons=new Transform[6],patches=new Transform[6],drops=new Transform[6];
         readonly Text[] sites=new Text[6];
-        Text readout,forecast,shift,network;
+        Text wheelPrompt,readout,forecast,shift,network;
+        (int sector,bool turning,bool confirmed,bool guide) lastWheel;
         float age,refresh;
         static Forge Room(Forge f,int zone,string name)
         {
@@ -73,24 +74,33 @@ namespace Tempest
             }
             return result;
         }
+        static bool GuideWheel(RainTrial t)=>!t.Down &&
+            (t.RadarLesson || t.Assisted && !t.Book.HideHints && t.Next==Wheel);
         public void Point(int sector,RainTrial t)
         {
             aimCursor.gameObject.SetActive(sector>=0);
             if(sector>=0)aimCursor.localPosition=Project(Front.Sites[sector])+Y*.035f;
-            bool danger=t.Crisis&&t.Respite<=0&&!t.Over;
-            bool guide=!t.Book.HideHints&&!t.Down&&(t.Guided||t.LocalActive)&&t.Next==Wheel;
+            bool guide=GuideWheel(t);
             goalArrow.gameObject.SetActive(guide);
-            if(guide)
+            if(guide)goalArrow.localPosition=Project(Front.Sites[t.GoalSite])+Y*.036f;
+        }
+        // A solid, outlined pointer stays legible against both the grid and
+        // illuminated buildings, including when viewed from the side in VR.
+        static void Pointer(Forge f,Vector3 tip,Vector3 direction,Vector3 side,float size,int colour)
+        {
+            Vector3 At(float x,float back)=>tip+(side*x-direction*back)*size;
+            Vector3 depth=Vector3.Cross(side,direction)*(.010f*size);
+            Vector3[] edge={tip,At(-.104f,.142f),At(0,.108f),At(.104f,.142f)};
+            Vector3[] face={At(0,.018f),At(-.078f,.122f),At(0,.096f),At(.078f,.122f)};
+            for(int i=0;i<4;i++)
             {
-                int goal=t.LocalActive?t.LocalTarget:t.GoalSite;
-                goalArrow.localPosition=Project(Front.Sites[goal])+Y*.036f;
+                int j=(i+1)%4;
+                f.Quad(edge[i]-depth,edge[j]-depth,edge[j]+depth,edge[i]+depth,Ink,true);
+                f.Quad(edge[i]+depth,edge[j]+depth,face[j]+depth,face[i]+depth,Ink,true);
+                f.Quad(edge[j]-depth,edge[i]-depth,face[i]-depth,face[j]-depth,Ink,true);
             }
-            alertIcon.gameObject.SetActive(danger);
-            if(danger)
-            {
-                alertIcon.localPosition=Project(Front.Sites[t.IncidentSite])+Y*.03f;
-                alertIcon.localScale=Vector3.one*(1+.09f*Mathf.Sin(3.2f*age));
-            }
+            f.Quad(face[0]+depth,face[1]+depth,face[2]+depth,face[3]+depth,colour,true);
+            f.Quad(face[0]-depth,face[3]-depth,face[2]-depth,face[1]-depth,colour,true);
         }
         void Radar(Forge f)
         {
@@ -106,12 +116,8 @@ namespace Tempest
             cursor.Ring(Vector3.zero,Y,.188f,.007f,White,true,36);
             var destination=relief.Part("Requested area",Vector3.zero);goalArrow=destination.Root;
             destination.Ring(Vector3.zero,Y,.204f,.011f,Teal,true,36);
-            destination.Rod(Y*.215f,Y*.35f,.012f,Teal,true,10);
-            for(int s=-1;s<=1;s+=2)destination.Rod(Y*.212f,Y*.279f+X*(s*.064f),.012f,Teal,true,10);
-            var hazard=relief.Part("Storm warning",Vector3.zero);alertIcon=hazard.Root;
-            hazard.Ring(Vector3.zero,Y,.216f,.008f,0xFF542E,true,30);
-            hazard.Rod(Y*.237f,Y*.306f,.013f,0xFF663D,true,8);
-            hazard.Ball(Y*.213f,Vector3.one*.027f,0xFF8255,true);
+            // Even the highest cloud bank clears the point of the marker.
+            Pointer(destination,Y*.231f,-Y,X,1,Teal);
             relief.Box(-Y*.085f,P(2.1f,.14f,1.42f),Metal);
             relief.Box(-Y*.019f,P(2.02f,.034f,1.36f),Ink);
             for(int i=-10;i<=10;i++)relief.Box(X*i*.098f,P(.002f,.003f,1.3f),0x226171,true);
@@ -155,13 +161,16 @@ namespace Tempest
                 sites[i]=f.Label("",P(x+.187f,y,.21f),.051f,White);
             }
             // Roads and the estuary follow the same scale as the six aim points.
+            // Keep the decorative blocks on the boulevard clear of the
+            // central site's rings, especially when looking across the table.
+            float centralZ=Project(Front.Sites[3]).z;
             for(int j=-1;j<=1;j+=2)
             {
                 relief.Box(P(j*.026f,.006f,-.044f),P(.005f,.006f,1.14f),0x2F8C99,true);
                 for(int w=0;w<11;w++)
                 {
                     float z=.51f-w*.096f;
-                    if(z<-.34f)continue;
+                    if(z<-.34f||Mathf.Abs(z-centralZ)<.23f)continue;
                     float h=.015f+(w*17%8)*.005f;
                     relief.Box(P(j*.096f,.007f+h*.5f,z),P(.058f,h,.052f),0x25566A,true);
                 }
@@ -172,9 +181,10 @@ namespace Tempest
             fan.Ring(Vector3.zero,Y,.575f,.002f,0x326172,true,46);
             var live=relief.Part("Isobar",Y*.026f);echo=live.Root;
             live.Ring(Vector3.zero,Y,.21f,.005f,Teal,true,36);
-            var arrow=live.Part("Course",Y*.226f);course=arrow.Root;
-            arrow.Rod(-Z*.086f,Z*.108f,.008f,Yellow,true,6);
-            for(int i=-1;i<=1;i+=2)arrow.Rod(Z*.108f,Z*.045f+X*i*.037f,.009f,Yellow,true,6);
+            // The heading belongs to the moving weather front. Attach its
+            // compass needle to the rim instead of floating above the target.
+            var arrow=live.Part("Course",Y*.021f);course=arrow.Root;
+            Pointer(arrow,Z*.261f,Z,-X,.68f,Yellow);
             f.Box(P(-.382f,1.638f,.26f),P(1.962f,.175f,.1f),Slate);
             forecast=f.Label("",P(-.38f,1.64f,.199f),.065f,Teal);
             Vector3 p=Base(Wheel);
@@ -200,7 +210,7 @@ namespace Tempest
             helm.Box(Y*.26f,P(.061f,.076f,.076f),Yellow,true);
             f.Box(P(1.03f,1.88f,.08f),P(.82f,.35f,.2f),Slate);
             f.Box(P(1.03f,1.88f,-.028f),P(.77f,.31f,.032f),Ink);
-            f.Label("SMĚR  VĚTRU",P(1.03f,1.961f,-.051f),.047f,Chrome);
+            wheelPrompt=f.Label("ZAMĚŘENÍ",P(1.03f,1.961f,-.051f),.053f,Chrome);
             readout=f.Label("",P(1.03f,1.84f,-.052f),.079f,Yellow);
         }
         void Rack(Forge f)
@@ -209,9 +219,23 @@ namespace Tempest
             lid.Box(-Y*.112f,P(.247f,.217f,.055f),Yellow);
             for(int j=-1;j<=1;j++)lid.Box(P(.063f*j,-.11f,-.031f),P(.031f,.155f,.01f),Ink,false,Quaternion.Euler(0,0,28));
             lid.Rod(-X*.132f,X*.132f,.022f,Metal);
-            f.Rod(Base(Safety)+Z*.19f,Base(Safety),.105f,Ink);
-            var arm=f.Part("Safety",Base(Safety));ready=arm.Root;
-            arm.Rod(Vector3.zero,-Z*.008f,.075f,Teal,true);
+            // Recess the socket so the cap clears both the lid and the housing
+            // for the full travel of the latching pushbutton.
+            Vector3 socket=Base(Safety);
+            f.Rod(socket+Z*.19f,socket+Z*.019f,.105f,Ink);
+            f.Ring(socket+Z*.009f,Z,.092f,.011f,Metal,false,28);
+            var arm=f.Part("Safety",socket);ready=arm.Root;
+            arm.Rod(Z*.023f,-Z*.003f,.076f,Ink,false,28);
+            arm.Rod(-Z*.003f,-Z*.005f,.071f,Chrome,false,28);
+            arm.Rod(-Z*.005f,-Z*.007f,.063f,Teal,true,28);
+            arm.Rod(-Z*.007f,-Z*.008f,.049f,Slate,false,28);
+            // A check mark also confirms the latch without relying on colour.
+            var lit=arm.Part("Armed",Vector3.zero);armedLight=lit.Root;
+            lit.Rod(-Z*.006f,-Z*.010f,.064f,0x52FC96,true,28);
+            Vector3 top=P(-.010f,-.010f,-.011f),bottom=P(-.010f,-.031f,-.011f);
+            lit.Quad(P(-.029f,.011f,-.011f),top,bottom,P(-.040f,0,-.011f),Ink);
+            lit.Quad(top,P(.028f,.028f,-.011f),P(.039f,.018f,-.011f),bottom,Ink);
+            armedLight.gameObject.SetActive(false);
             f.Rod(P(-1.12f,0,0),P(-1.12f,1.41f,0),.076f,Slate);
             f.Box(P(-1.12f,1.2f,-.087f),P(.27f,.67f,.18f),Ink);
             f.Box(P(-1.12f,1.17f,-.18f),P(.052f,.47f,.016f),Metal);
@@ -236,9 +260,10 @@ namespace Tempest
             }
             f.Rod(P(1.245f,0,-.08f),P(1.245f,1.09f,-.08f),.047f,Metal);
             f.Box(P(1.274f,1.01f,-.119f),P(.098f,.061f,.081f),Slate);
-            network=f.Label("",P(.78f,1.626f,-.1f),.04f,Yellow);
+            network=f.Label("",P(.78f,1.736f,-.1f),.04f,Yellow);
         }
-        public void Draw(RainTrial t,float dt,Transform eyes,Transform hand,bool mounted)
+        Vector3 cableEnd;
+        public void Draw(RainTrial t,float dt,Transform eyes,Transform hand,bool rightHand)
         {
             age+=dt;var a=t.Sky;
             coils.gameObject.SetActive(t.Upgrade(3));scan.localRotation=Quaternion.Euler(0,age*59,0);
@@ -246,38 +271,66 @@ namespace Tempest
             if(t.Torch)
             {
                 var pose=hand?hand:eyes;
-                lamp.SetPositionAndRotation(pose.TransformPoint(hand?Z*.067f:P(-.184f,-.13f,.42f)),pose.rotation);
-                Vector3 p=lamp.position+lamp.forward*.84f;
+                // Mount beside the wrist so the same hand can still handle a part.
+                // Keep the desktop lamp clear of the spare parts on the lower shelf.
+                Vector3 mount=hand?P(rightHand?.068f:-.068f,0,.067f):P(-.46f,-.208f,.42f);
+                lamp.SetPositionAndRotation(pose.TransformPoint(mount),pose.rotation);
+                Vector3 p=hand?lamp.position+lamp.forward*.84f:eyes.position+eyes.forward*1.18f;
                 Shader.SetGlobalVector("_TempestLamp",new Vector4(p.x,p.y,p.z,1));
             }
             else Shader.SetGlobalVector("_TempestLamp",Vector4.zero);
             steer.localRotation=Quaternion.Euler(0,0,-a.Heading);
             echo.localPosition=Project(a.Center)+Y*.034f;
-            course.localRotation=Quaternion.Euler(0,a.Heading,0);
+            // The idle wind floor is 6%. During guided aiming only the goal points.
+            bool guide=GuideWheel(t);
+            bool showWind=!t.Down && !guide && a.Wind>.06f;
+            if(course.gameObject.activeSelf!=showWind)course.gameObject.SetActive(showWind);
+            if(showWind)course.localRotation=Quaternion.Euler(0,a.Heading,0);
             collar.gameObject.SetActive(t.Connected);
             collar.localRotation=Quaternion.Euler(0,0,-t.Lock*90);
             gear.localRotation*=Quaternion.Euler(0,0,t.Value[3]*dt*240);
-            guard.localRotation=Quaternion.RotateTowards(guard.localRotation,Quaternion.Euler(t.Uncovered?143:0,0,0),dt*490);
-            ready.gameObject.SetActive(!t.Armed||Mathf.Sin(age*2)>-.5f);
+            guard.localRotation=t.GripTravel(Cover)>0?Quaternion.Euler(t.GripTravel(Cover)*112,0,0):
+                Quaternion.RotateTowards(guard.localRotation,Quaternion.Euler(t.Uncovered?112:0,0,0),dt*490);
+            ready.localPosition=Vector3.MoveTowards(ready.localPosition,Base(Safety)+Z*(t.Armed?.015f:0),dt*.15f);
+            if(armedLight.gameObject.activeSelf!=t.Armed)armedLight.gameObject.SetActive(t.Armed);
             stopper.localPosition=t.Local(StopBar);bridge.localPosition=t.Local(Jumper);
-            Vector3 start=Base(Jumper),end=bridge.localPosition;
-            for(int i=0;i<wire.Length;i++)
+            Vector3 end=bridge.localPosition;
+            if(t.Upgrade(3) && cableEnd!=end)
             {
-                float v=(i+1f)/wire.Length;
-                Vector3 p=Vector3.Lerp(Base(Jumper),end,v)+Mathf.Sin(v*Mathf.PI)*(Y*.103f-Z*.094f+X*.087f);
-                var seg=wire[i];seg.localPosition=start;seg.localRotation=Quaternion.LookRotation(p-start);
-                seg.localScale=P(1,1,(p-start).magnitude+.004f);start=p;
+                cableEnd=end;
+                Vector3 start=Base(Jumper);
+                for(int i=0;i<wire.Length;i++)
+                {
+                    float v=(i+1f)/wire.Length;
+                    Vector3 p=Vector3.Lerp(Base(Jumper),end,v)+Mathf.Sin(v*Mathf.PI)*(Y*.103f-Z*.094f+X*.087f);
+                    var seg=wire[i];seg.localPosition=start;
+                    if((p-start).sqrMagnitude>.0000001f)seg.localRotation=Quaternion.LookRotation(p-start);
+                    seg.localScale=P(1,1,(p-start).magnitude+.004f);start=p;
+                }
             }
-            if(age<refresh)return; refresh=age+.15f;
+            // Keep the text in sync with the detent and the controller pulse,
+            // even between the slower radar weather samples.
+            bool aimed=t.AimConfirmed;
+            bool release=t.SteeringNow && (t.RadarLesson||t.Guided) && a.Target==t.GoalSite;
+            var wheel=(a.Target,t.SteeringNow,aimed,guide);
+            if(age<refresh && lastWheel==wheel)return;
+            lastWheel=wheel;refresh=age+.15f;
             var sim=t.Sim;
-            readout.text=t.Site(a.Target)+"   "+Mathf.RoundToInt(a.Heading)+"°";
-            forecast.text=t.LocalActive&&!t.Down?t.Site(t.LocalTarget)+"   /   "+Civic.Goal(t.LocalNeed):t.Crisis&&!t.Over?t.Brief:t.Down?"ZÁLOŽNÍ NAPÁJENÍ":t.Upgrade(4)?"VÝHLED     /     "+Forecast.Dominant(t.PreviewMask)+"      •      "+Mathf.RoundToInt(sim.Water)+" l":
-                Forecast.Cities[t.Job/4].ToUpperInvariant()+"     /     "+(sim.Applied?Forecast.Dominant(sim.ActiveMask):"Klid");
+            wheelPrompt.text=t.Down?"VYPNUTO":release?"PUSŤ VOLANT":aimed?"ZAMĚŘENO":
+                guide && a.Target!=t.GoalSite?(a.Target<t.GoalSite?"OTOČ DOPRAVA":"OTOČ DOLEVA"):"ZAMĚŘENÍ";
+            wheelPrompt.color=Art.ColorOf(release||aimed?"53FFDE":guide?"FFC04B":"D0F6FF");
+            readout.text=(a.Target+1)+"  /  "+t.Site(a.Target);
+            readout.color=Art.ColorOf(aimed||release?"53FFDE":"FFC04B");
+            string status=t.RadarLesson?"":t.Upgrade(4)?"Výhled   "+Forecast.Dominant(t.PreviewMask):
+                sim.Applied?Forecast.Dominant(sim.ActiveMask):"";
+            string target=t.RadarLesson?"Volantem vybereš, kam pošleš počasí.":aimed?"Zaměřeno   "+(a.Target+1)+" / "+t.Site(a.Target):
+                t.Guided?"Cíl   "+(t.GoalSite+1)+" / "+t.Site(t.GoalSite):Forecast.Cities[sim.Level];
+            forecast.text=t.Down?"ZÁLOŽNÍ NAPÁJENÍ":target+(status.Length==0?"":"     /     "+status);
             for(int i=0;i<6;i++)
             {
                 Vector2 v=Front.Sites[i];float r=a.RainAt(v.x,v.y),s=a.SnowAt(v.x,v.y);
-                sites[i].text=(i+1)+"  "+t.Site(i)+"  "+a.Temperature(i)+"°"+(r>.33f?"  déšť":s>.3f?"  sníh":a.WindAt(v.x,v.y)>.62f?"  vítr":"");
-                bool wanted=goalArrow.gameObject.activeSelf&&i==(t.LocalActive?t.LocalTarget:t.GoalSite);
+                sites[i].text=(i+1)+"   "+t.Site(i)+"    "+a.Temperature(i)+"°";
+                bool wanted=aimed?i==a.Target:guide&&i==t.GoalSite;
                 sites[i].color=Art.ColorOf(wanted?"53FFDE":a.Target==i?"FFC04B":"D0F6FF");
                 icons[i].gameObject.SetActive(i==a.Target);
                 float mass=Mathf.Max(s,r,sim.Clouds*a.Weight(v.x,v.y));
@@ -288,7 +341,7 @@ namespace Tempest
                 drops[i].localPosition=Y*(.126f-Mathf.Repeat(age*.22f,.067f));
             }
             shift.text="G "+Mathf.RoundToInt(t.Value[3]*10);
-            network.text=t.Upgrade(3)?t.Coil?"CÍVKY  /  ON":"SPOJ CÍVKY":"";
+            network.text=t.Upgrade(3)?t.Coil?"CÍVKY  /  ON":t.Assisted&&!t.Book.HideHints&&t.Next==Jumper?"SPOJ CÍVKY":"":"";
         }
         public void Dispose()=>root.Dispose();
     }

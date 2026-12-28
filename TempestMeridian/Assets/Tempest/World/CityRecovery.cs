@@ -142,6 +142,9 @@ namespace Tempest
             }
             ruin=Finish("Collapsed depot and rafters");
 
+            // Temporary road signs and construction scaffolding are hidden in a
+            // new district. The annex gets its footprint when construction starts.
+            temporaryScenery=true;
             Vector3 repair=roadRepair+Y*.024f;
             Patch(Blacktop,repair,.717f,.466f);
             Patch(0x67594b,repair+Y*.003f,.517f,.283f);
@@ -182,6 +185,7 @@ namespace Tempest
                 }
             extension=Finish("Completed annex");
             extension.localPosition=newSite;
+            temporaryScenery=false;
             BuildWellbeing();
             PaintAftermath();
         }

@@ -8,13 +8,16 @@ namespace Tempest
 {
     public sealed partial class Station
     {
-        sealed class Hand
+        enum TurnAxis { Undecided, Rim, Wrist, Slide }
+        sealed partial class Hand
         {
             public bool Active,Down,Near,Turned,TrackedTrigger,TrackedGrip;
             public int Held=-1,Hot=-1,Button=-1;
             public Vector3 Palm,Start;
-            public bool Arc,AutoPump,Contact;
-            public float GrabTime,Travelled,Seated;
+            public bool OnRim,Contact,Displaced,WaitRelease;
+            public TurnAxis Axis;
+            public float Roll,LastInput;
+            public float GripRadius;
             public int Sector=-1;
             public Quaternion Wrist;
             public float PreviousAngle,Turn;
@@ -22,10 +25,6 @@ namespace Tempest
             public XRController Device;
             public Transform Line,Tip,Grip;
             public Gloves Glove;
-            public void Pulse(float strength=.24f)
-            {
-                if(Device is XRControllerWithRumble controller)controller.SendImpulse(strength,.045f);
-            }
             public void Show(bool value)
             {
                 Active=value;
@@ -37,7 +36,7 @@ namespace Tempest
         bool Held(int id)=>hands[0].Held==id || hands[1].Held==id;
         void Hands()
         {
-            hands=new[]{new Hand(),new Hand()};
+            hands=new[]{new Hand(this),new Hand(this)};
             if(!xr)return;
             for(int i=0;i<2;i++)
             {
@@ -49,14 +48,16 @@ namespace Tempest
                 h.Show(false);
             }
         }
-        void DropAll()
+        void DropAll(bool keepCounter=false)
         {
+            if(!keepCounter)ResetShop();
             CancelArc();
             if(trial!=null)trial.Moving=-1;
             if(hands==null)return;
             foreach(var h in hands)
             {
-                if(h.Held==Hose && !trial.Connected)trial.Nozzle=Rest;
+                if(h.Held>=0){trial?.CancelGrip(h.Held);h.WaitRelease=true;}
+                h.Near=false;
                 h.Held=h.Hot=h.Button=h.Sector=-1;
             }
         }
@@ -69,7 +70,7 @@ namespace Tempest
                 return;
             }
             var k=Keyboard.current;
-            if(k!=null)
+            if(k!=null&&!ControllerLessonActive)
             {
                 if(k.mKey.wasPressedThisFrame)OpenPage(paused?-1:6);
                 if(k.fKey.wasPressedThisFrame&&!paused)NextClue();
@@ -83,7 +84,7 @@ namespace Tempest
                     if(k.digit4Key.wasPressedThisFrame)Travel(3);
                     if(k.digit5Key.wasPressedThisFrame)Travel(4);
                     if(k.digit6Key.wasPressedThisFrame)Travel(5);
-                    if(k.digit7Key.wasPressedThisFrame)Travel(6);
+                    if(k.digit7Key.wasPressedThisFrame)VisitShop();
                     if(k.spaceKey.wasPressedThisFrame)Travel(Recommended());
                     if(k.rKey.wasPressedThisFrame)Travel(spot);
                     if(transition>0)return;
@@ -93,7 +94,7 @@ namespace Tempest
             }
             var mouse=Mouse.current;
             if(mouse==null)return;
-            if(!paused && mouse.rightButton.isPressed && hands[1].Held<0)
+            if(!paused && mouse.rightButton.isPressed && shopHand==null && hands[1].Held<0)
             {
                 Vector2 delta=mouse.delta.ReadValue();
                 LookAround(delta);
@@ -117,10 +118,12 @@ namespace Tempest
             if(live!=h.Active)h.Show(live);
             if(!live)
             {
+                if(h==shopHand)ResetShop();
+                h.ShopHover=-1;
                 if(h==padHand){padHand=null;holdPad=false;FitGuide();}
                 if(plotting&&left!=career.LeftHand)CancelArc();
-                if(h.Held==Hose)trial.Nozzle=Rest;
-                if(h.Held==trial.Moving)trial.Moving=-1;
+                if(h.Held>=0){trial.CancelGrip(h.Held);h.WaitRelease=true;}
+                h.Near=false;
                 h.Held=h.Hot=h.Button=h.Sector=-1; h.Contact=h.Down=false;return;
             }
             h.Palm=rig.TransformPoint(d.devicePosition.ReadValue());
@@ -129,6 +132,7 @@ namespace Tempest
             var aimPos=d.TryGetChildControl<Vector3Control>("pointerPosition");
             var vector=rig.rotation*(aimRot!=null?aimRot.ReadValue():d.deviceRotation.ReadValue())*Vector3.forward;
             var origin=aimPos==null?h.Palm:rig.TransformPoint(aimPos.ReadValue());
+            if(ControllerLessonActive){ReadLessonController(h,d,left,new Ray(origin,vector));return;}
             if(d.TryGetChildControl<ButtonControl>("menuButton")?.wasPressedThisFrame==true){OpenPage(paused&&page==0?-1:0);return;}
             if(d.TryGetChildControl<ButtonControl>("secondaryButton")?.wasPressedThisFrame==true){OpenPage(paused?-1:Home);return;}
             if(d.TryGetChildControl<ButtonControl>("primaryButton")?.wasPressedThisFrame==true)
@@ -139,9 +143,14 @@ namespace Tempest
                 return;
             }
             var stick=d.TryGetChildControl<Vector2Control>("thumbstick")?.ReadValue()??Vector2.zero;
+            stick=FilterLessonStick(left,stick);
             bool movement=left!=career.LeftHand;
-            if(!GlobeTarget(h) && movement && career.Smooth && stick.sqrMagnitude>.08f && !Held(Hose))Walk(stick,dt);
-            if(!movement && !paused&&!GlobeTarget(h))
+            if(movement && career.Smooth && stick.sqrMagnitude>.04f && turning==null)
+            {
+                float speed=Mathf.InverseLerp(.2f,1f,stick.magnitude);
+                Walk(stick.normalized*speed,dt);
+            }
+            if(!movement && shopHand==null && !paused&&!GlobeTarget(h)&&hands[0].Held<0&&hands[1].Held<0)
             {
                 if(Mathf.Abs(stick.x)<.38f)h.Turned=false;
                 if(!h.Turned && Mathf.Abs(stick.x)>.78f)
@@ -153,13 +162,33 @@ namespace Tempest
             }
             float trigger=d.TryGetChildControl<AxisControl>("trigger")?.ReadValue()??0;
             float grip=d.TryGetChildControl<AxisControl>("grip")?.ReadValue()??0;
-            h.Glove?.Pose(grip,trigger,trial,WatchText);
+            h.Glove?.Pose(grip,trigger,trial,WatchText,h.Near?h.Held:-1);
             h.Glove?.LightWatch(Eye.transform);
+            if(h.WaitRelease)
+            {
+                if(Mathf.Max(grip,trigger)>.29f)
+                {
+                    h.Line.localScale=h.Tip.localScale=Vector3.zero;return;
+                }
+                h.WaitRelease=h.Down=false;
+            }
             if(TouchScreen(h,grip,trigger))return;
             h.TrackedTrigger|=trigger>.55f; h.TrackedGrip|=grip>.5f;
             var aim=new Ray(origin,vector);
             if(movement&&!GlobeTarget(h)&&!career.Smooth&&PointFloor(h,stick,aim,trigger>.5f||grip>.5f))return;
             Act(h,aim,Mathf.Max(grip,trigger)>(h.Down?.29f:.56f));
+            // Keep the glove on the face of solid controls. The tracked palm and
+            // pointer stay untouched, even when the real hand pushes past the panel.
+            int contact=h.Held>=0?(h.Near?h.Held:-1):h.Hot;
+            if(!paused && contact>=0 && !Portable(contact) && contact!=Hose && contact!=Pad)
+            {
+                var face=Face(Zone[contact]);
+                Vector3 gap=h.Palm-trial.Point(contact);
+                float depth=Vector3.Dot(gap,face);
+                float penetration=depth+.034f;
+                if(penetration>0 && (h.Near||depth<.121f&&gap.sqrMagnitude<.106f))
+                    h.Grip.position=h.Palm-face*Mathf.Min(.16f,penetration);
+            }
         }
 
         // The nozzle's contact face is 16 cm forward of the bracket.
@@ -188,7 +217,10 @@ namespace Tempest
                 float tolerance=career.Precise?1:close?1.12f:1.07f;
                 metric/=tolerance;
                 if(metric>=1)continue;
-                if(close)metric-=1;
+                // Keep the active highlight through tiny boundary crossings. Prefer
+                // the nearer part when controls overlap in the same sight line.
+                if(close)metric+=Mathf.Abs(diffZ)*.65f-1.22f;
+                if(i==h.Hot)metric-=.068f;
                 if(metric<best){best=metric;id=i;near=close;distance=Mathf.Max(.035f,d-.067f);}
             }
             return id;
@@ -200,18 +232,69 @@ namespace Tempest
             float depth=Portable(id)?Origin(Zone[id]).z+Rotate(Zone[id],Base(id)).z:id==Hose?Origin(0).z+Rest.z-Depth(id):id==Release?Origin(2).z-.27f:trial.Point(id).z;
             return ray.GetPoint(Mathf.Clamp((depth-ray.origin.z)/ray.direction.z,0,6));
         }
-        static bool Seat(Hand h,bool touching)
+        // Choose one physical axis per grab. A rim follows the hand around the hub.
+        // Wrist roll is unwrapped incrementally, including across the 180 degree seam.
+        static float RotationInput(Hand h,int id,Vector3 current,Vector3 hub,Vector3 delta)
         {
-            if(!touching){h.Seated=-1;return false;}
-            if(h.Seated<0)h.Seated=Time.unscaledTime;
-            return Time.unscaledTime-h.Seated>=.24f;
+            float sweep=id==Wheel?260:id==Ignition||id==Collar?90:120;
+            float width=id==Wheel?.74f:id==Ignition||id==Collar?.29f:.46f;
+            float drag=delta.x/width*sweep;
+            if(h.Grip)
+            {
+                Quaternion now=h.Grip.rotation;
+                Quaternion change=now*Quaternion.Inverse(h.Wrist);
+                h.Wrist=now;
+                float proj=Vector3.Dot(new Vector3(change.x,change.y,change.z),Face(Zone[id]));
+                h.Roll-=Mathf.DeltaAngle(0,2*Mathf.Atan2(proj,change.w)*Mathf.Rad2Deg);
+            }
+            Vector2 offset=Rotate(Zone[id],current-hub);
+            float radius=offset.magnitude;
+            bool rim=h.GripRadius>.075f && radius>.046f;
+            if(rim)
+            {
+                float angle=Mathf.Atan2(offset.x,offset.y)*Mathf.Rad2Deg;
+                if(h.OnRim)h.Turn+=Mathf.DeltaAngle(h.PreviousAngle,angle);
+                h.PreviousAngle=angle;
+            }
+            h.OnRim=rim;
+            if(h.Axis==TurnAxis.Undecided)
+            {
+                // Bias an actual rim contact over tangential drift. With a distant
+                // pointer use the projected motion rather than incidental wrist roll.
+                float wrist=Mathf.Abs(h.Roll);
+                bool orbit=rim && Mathf.Abs(radius-h.GripRadius)<.046f && Mathf.Abs(h.Turn)>4;
+                if(orbit && (Mathf.Abs(h.Turn)*1.6f>wrist||!h.Near))h.Axis=TurnAxis.Rim;
+                else if(wrist>4 && wrist>Mathf.Abs(drag)*(h.Near?.74f:1.55f))h.Axis=TurnAxis.Wrist;
+                else if(Mathf.Abs(drag)>4)h.Axis=TurnAxis.Slide;
+                else return h.StartValue;
+                h.Displaced=true;
+            }
+            float degrees=h.Axis==TurnAxis.Rim?h.Turn:h.Axis==TurnAxis.Wrist?h.Roll:drag;
+            return h.StartValue+degrees/sweep;
+        }
+
+        // Suppress small jitter without lag on a deliberate stroke.
+        static float Stabilize(Hand h,int id,float amount)
+        {
+            if(!h.Near || !h.Displaced)return amount;
+            float epsilon=Rotary(id)?.004f:.0018f/Mathf.Abs(Range(id));
+            if(Mathf.Abs(h.LastInput-amount)<epsilon && amount>0 && amount<1)return h.LastInput;
+            h.LastInput=amount;
+            return amount;
         }
         void Act(Hand h,Ray ray,bool down)
         {
             bool pressed=down && !h.Down;
             h.Down=down;
+            if(shopHand==h)
+            {
+                if(!InStore || paused)ResetShop();else HoldSample(h,ray,down);
+                return;
+            }
             h.Button=h.Held<0?FindButton(ray,out _):-1;
+            if(h.Button>=0||paused||spot!=6)h.ShopHover=-1;
             if(!paused&&spot==2&&training==0&&h.Button<0&&h.Held<0&&HandleGlobe(h,ray,down,pressed))return;
+            if(!paused&&spot==6&&!Calibrating&&h.Button<0&&h.Held<0&&HandleShop(h,ray,down,pressed))return;
             int id=Pick(h,ray,out bool near,out float distance);
             if(h.Button>=0 && (!near || paused))
             {
@@ -237,7 +320,7 @@ namespace Tempest
                 var q=Quaternion.LookRotation(ray.direction);
                 h.Line.SetPositionAndRotation(ray.GetPoint(distance*.5f),q);
                 bool visible=paused||Calibrating||h.Button>=0||h.Sector>=0||down||id>=0;
-                if(near&&h.Button<0&&!paused)visible=false;
+                if((h.Held>=0?h.Near:near)&&h.Button<0&&!paused)visible=false;
                 h.Line.localScale=visible?new Vector3(.0017f,.0017f,distance):Vector3.zero;
                 h.Tip.localScale=visible?Vector3.one:Vector3.zero;
                 h.Tip.SetPositionAndRotation(ray.GetPoint(Mathf.Max(.008f,distance-.012f)),q);
@@ -249,22 +332,25 @@ namespace Tempest
             if(paused)return;
             if(pressed && h.Sector>=0&&!Held(Wheel))
             {
-                trial.Change(Wheel,h.Sector*.2f);trial.Drop(Wheel);
-                h.Pulse(.38f);Notify("Zaměřeno   /   "+trial.Site(h.Sector));return;
+                h.Pulse(.12f);Notify(trial.Site(h.Sector)+"   /   Otoč volantem");return;
             }
             if(TouchBeacon(h,ray,pressed))return;
             if(pressed && id>=0 && !Held(id))
             {
                 if(!trial.Allowed(id))
                 {
-                    Notify(trial.Down?"Zkontroluj napájení":!trial.Connected?"Nejprve připoj hadici":trial.Lock<.8f?"Zajisti objímku":"Nejprve otevři ventil");
+                    Notify(trial.Free&&career.Started&&id==Release?TabletKey+"   /   Vyber misi":trial.Down?"Zkontroluj napájení":!trial.Connected?"Nejprve připoj hadici":trial.Lock<.8f?"Zajisti objímku":"Nejprve otevři ventil");
                     sounds.Play("error");return;
                 }
                 if(id==Release && !trial.CanPull)return;
                 if(Button(id))
                 {
-                    if(id==Pad){OpenPage(Home);if(xr){padHand=h;holdPad=near;FollowPad(h);}}
-                    else trial.Press(id);
+                    if(id==Pad){OpenPage(Home);if(xr&&paused){padHand=h;holdPad=near;FollowPad(h);}}
+                    else
+                    {
+                        trial.Press(id);
+                        if(id==Lamp)lampHand=h;
+                    }
                     refresh=0;messageUntil=0;h.Pulse(.42f);return;
                 }
                 if(Portable(id))
@@ -272,11 +358,13 @@ namespace Tempest
                     if(trial.Moving>=0)return;
                     trial.Loose=trial.Local(id);trial.Moving=id;
                 }
+                if(id==Wheel)trial.BeginSteering();
                 h.Near=near;h.Held=id;h.Start=Contact(h,ray,id); h.StartValue=trial.Setting(id);
                 h.Wrist=h.Grip?h.Grip.rotation:Quaternion.identity;
-                h.LastTick=h.StartValue;h.GrabTime=Time.unscaledTime;h.Travelled=0;h.Seated=-1;h.AutoPump=false;
-                h.Arc=false;h.Turn=0;
+                h.LastInput=h.LastTick=h.StartValue;h.Displaced=false;
+                h.Axis=TurnAxis.Undecided;h.Turn=h.Roll=0;
                 var offset=Rotate(spot,h.Start-trial.Point(id));
+                h.GripRadius=((Vector2)offset).magnitude;h.OnRim=h.GripRadius>.075f;
                 h.PreviousAngle=Mathf.Atan2(offset.x,offset.y)*Mathf.Rad2Deg;
                 h.Pulse();sounds.Play("grab");messageUntil=0;refresh=0;
             }
@@ -286,9 +374,6 @@ namespace Tempest
             Vector3 delta=Rotate(Zone[id],current-h.Start);
             int before=trial.Next;
             bool assist=!career.Precise;
-            h.Travelled=Mathf.Max(h.Travelled,delta.magnitude);
-            float duration=Time.unscaledTime-h.GrabTime;
-            bool tap=assist&&!down&&duration<.48f&&h.Travelled<.047f;
             if(Portable(id))
             {
                 Vector3 dest=Target(id);
@@ -301,7 +386,6 @@ namespace Tempest
                     !h.Near && ((Vector2)(aim-dest)).magnitude<(assist?.184f:.099f);
                 if(fit && trial.Loose!=dest)h.Pulse(.4f);
                 trial.Loose=fit?dest:loc;
-                if(assist&&Seat(h,fit))down=false;
                 if(!down){trial.Fit(id,fit);if(!fit)Notify("Pusť součástku v modrém kruhu");}
             }
             else if(id==Hose)
@@ -318,7 +402,6 @@ namespace Tempest
                 p.z=h.Near?Mathf.Clamp(p.z,-1f,-.1f):Rest.z;
                 float radius=assist?(trial.Nozzle==Port?.295f:.24f):.13f;
                 bool dock=(new Vector2(p.x-Port.x,p.y-Port.y)).sqrMagnitude<radius*radius && Mathf.Abs(p.z-Port.z)<(assist?.38f:.17f);
-                if(assist&&Seat(h,dock))down=false;
                 if(dock && trial.Nozzle!=Port)h.Pulse(.4f);
                 trial.Nozzle=dock?Port:p;
                 if(!down)
@@ -329,65 +412,62 @@ namespace Tempest
             else
             {
                 float amount;
-                if(Rotary(id))
+                if(Rotary(id))amount=RotationInput(h,id,current,trial.Point(id),delta);
+                else
                 {
-                    float roll=0;
-                    if(h.Near && h.Grip)
-                    {
-                        Quaternion diff=h.Grip.rotation*Quaternion.Inverse(h.Wrist);
-                        Vector3 axis=Face(Zone[id]);
-                        roll=-Mathf.DeltaAngle(0,2*Mathf.Atan2(Vector3.Dot(new Vector3(diff.x,diff.y,diff.z),axis),diff.w)*Mathf.Rad2Deg)/115;
-                    }
-                    Vector2 offset=Rotate(spot,current-trial.Point(id));
-                    float radius=((Vector2)(h.Start-trial.Point(id))).magnitude;
-                    // Accept a circular turn on the rim as well as an accessible straight drag.
-                    if(!h.Near && radius>.105f && offset.magnitude>.075f)
-                    {
-                        float angle=Mathf.Atan2(offset.x,offset.y)*Mathf.Rad2Deg;
-                        h.Turn+=Mathf.DeltaAngle(h.PreviousAngle,angle);
-                        h.PreviousAngle=angle;
-                        if(Mathf.Abs(h.Turn)>13 && Mathf.Abs(offset.magnitude-radius)<.033f &&
-                            Mathf.Abs(delta.y)>.022f)h.Arc=true;
-                    }
-                    float turns=id==Wheel?260:id==Ignition||id==Collar?80:120;
-                    float width=id==Wheel?.74f:id==Ignition||id==Collar?.29f:.46f;
-                    amount=h.StartValue+(h.Arc?h.Turn/turns:delta.x/width)+roll;
-                    if(id==Gate)
-                    {
-                        float smooth=Mathf.Clamp01(amount);
-                        amount=smooth-.016f*Mathf.Sin(12*Mathf.PI*smooth);
-                    }
+                    if(Mathf.Abs(delta.y)>.009f)h.Displaced=true;
+                    amount=h.StartValue+delta.y/Range(id);
                 }
-                else amount=h.StartValue+delta.y/Range(id);
-                if(tap&&(id==Gate||id==Collar||id==Ignition))amount=id==Gate&&h.StartValue>=.8f?0:1;
-                if(id==Pump&&assist)
+                // A trigger click, tracking noise or a stationary hold must never
+                // select a sector, turn a key or move an actuator.
+                if(!h.Displaced)
                 {
-                    if(h.Travelled<.054f&&duration>.21f)h.AutoPump=true;
-                    if(h.AutoPump)amount=.5f-.5f*Mathf.Cos((duration-.21f)*8.55f);
-                    else if(tap)amount=1;
-                }
-                if(assist&&id>=Heat&&id<=Mist)
-                {
-                    float notch=Mathf.Round(amount*10)*.1f;
-                    if(Mathf.Abs(notch-amount)<.011f)amount=notch;
+                    if(!down)
+                    {
+                        if(id==Wheel)trial.CancelGrip(id);
+                        h.Held=-1;h.Near=false;refresh=0;h.Pulse(.08f);
+                    }
+                    return;
                 }
                 float last=trial.Setting(id);
-                trial.Change(id,amount);
+                bool atDetent=trial.ReadyToRelease(id);
+                trial.Change(id,Stabilize(h,id,amount));
                 float v=trial.Setting(id);
-                if(id==Pump && last<.72f && v>=.72f){sounds.Play("pump");h.Pulse(.57f);}
-                if(Mathf.Abs(v-h.LastTick)>(id==Blower?.08f:.145f))
+                bool ready=trial.ReadyToRelease(id);
+                // One impulse per event. Subtle ticks must not mask a committed stroke.
+                if(!atDetent&&ready)
                 {
-                    h.LastTick=v;h.Pulse(id==Gate?.23f:id==Blower?.32f:.12f);
-                    if(id!=Pump)sounds.Play(id==Gate || id==Moisture?"valve":id==Mist?"chain":"ratchet");
+                    h.LastTick=v;h.Pulse(id==Pump?.57f:.45f,.052f);
+                    if(id==Pump)sounds.Play("pump");
+                }
+                else if(id==Wheel)
+                {
+                    if(Mathf.RoundToInt(v*5)!=Mathf.RoundToInt(last*5))
+                    {h.Pulse(trial.Assisted&&trial.Sky.Target==trial.GoalSite?.52f:.24f,.036f);sounds.Play("ratchet");refresh=0;}
+                }
+                else if(id!=Pump && Mathf.Abs(v-h.LastTick)>(id==Blower?.08f:.145f))
+                {
+                    h.LastTick=v;h.Pulse(id==Gate?.23f:id==Blower?.27f:.12f,.023f);
+                    sounds.Play(id==Gate || id==Moisture?"valve":id==Mist?"chain":"ratchet");
                 }
                 if(!down)
                 {
+                    bool practice=trial.RadarLesson;
                     trial.Drop(id);
-                    if(id==Release && trial.Lever>.65f)sounds.Play("lever");
-                    else if(id!=Pump)sounds.Play("latch");
+                    if(id==Wheel&&trial.AimConfirmed)
+                    {
+                        h.Pulse(.52f,.065f);
+                        if(practice&&!trial.RadarLesson)
+                        {
+                            waitingForMap=true;
+                            boardDue=refresh=messageUntil=0;
+                        }
+                    }
+                    if(id==Heat||id==Mist||id==Moisture||id==Blower||id==Charge||id==Gate&&ready)
+                        sounds.Play("latch");
                 }
             }
-            if(before!=trial.Next) { h.Pulse(.38f);refresh=0; }
+            if(before!=trial.Next) { if(Portable(id))h.Pulse(.38f);refresh=0; }
             if(!down) { h.Held=-1; h.Near=false;refresh=0; }
         }
     }

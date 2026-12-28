@@ -51,54 +51,26 @@ namespace Tempest
         },Phenomena.Clues);
         public sealed class Order
         {
-            public readonly string Name,Goal;
-            public readonly int Effect,Seconds;
-            public readonly bool Visit;
-            public Order(string name,string goal,int effect,int duration,bool visit=false)
-            { Name=name;Goal=goal;Effect=effect;Seconds=duration;Visit=visit; }
+            public readonly string Name, Message, Icon, Goal, Hint;
+            public readonly int Site, Limit, Reward, Hour, Effect, Seconds, Module;
+            public readonly WeatherStage[] Stages;
+            public bool Visit=>false;
+            public int ReplayReward=>Reward/3;
+
+            public Order(string name,int site,string message,string icon,string goal,string hint,
+                int limit,int reward,int hour,int effect,params WeatherStage[] stages)
+            {
+                Name=name;Site=site;Message=message;Icon=icon;Goal=goal;Hint=hint;
+                Limit=limit;Reward=reward;Hour=hour;Effect=effect;Stages=stages;
+                Module=-1;
+                foreach(var stage in stages)
+                {
+                    Seconds+=stage.Seconds;
+                    if(stage.Charged)Module=stage.Effect==Tornado?5:3;
+                }
+            }
         }
-        public static readonly Order[] Orders={
-            new Order("Zachraň úrodu","Nad 0 °C nastav vlhkost i mraky na 70–85 %. Vítr do 50 %.",Rain,5),
-            new Order("Přístavní festival","Vykouzli slunečno. Aspoň 10 °C, oblačnost do 25 %.",Clear,5),
-            new Order("Stín pro tržiště","Zastiň stánky bez deště. Pozoruj zataženo přímo ve městě.",Overcast,4,true),
-            new Order("Barvy nad přístavem","Nech alespoň 2 s pršet a do 35 s znovu spusť slunečno.",Bow,3),
-            new Order("Bílé Vánoce","Zasněž náměstí. Sniž teplotu pod nulu a přidej vlhkost a mraky.",Snow,6),
-            new Order("Energetická krize","Roztoč větrné elektrárny. Potřebují vítr alespoň 70 %.",Gale,5),
-            new Order("Horská vánice","Nech sněžit při silném větru. Udržuj vánici.",Blizzard,6),
-            new Order("Jarní obleva","Spusť déšť nad bodem mrazu. Pozoruj jej v ulicích.",Rain,5,true),
-            new Order("Elektrická fronta","Nabij vzduch při dešti. Potřebuješ i vítr alespoň 45 %.",Storm,5),
-            new Order("Zátěžová zkouška","Vytrvalým silným deštěm rozvodni řeku. Sleduj hladinu.",Flood,4),
-            new Order("Oko tornáda","Vyvolej bouřku a zvyš vítr i pole téměř na maximum.",Tornado,5),
-            new Order("Klid po bouři","Nech řeku opadnout. Ve městě pozoruj slunce a vítr do 25 %.",Clear,5,true),
-            new Order("Závod katamaránů","Zvedni na pobřeží vítr bez srážek.",Gale,7),
-            new Order("Pláž v ohrožení","Zastiň rozpálenou pláž a zkontroluj ji z ulice.",Overcast,6,true),
-            new Order("Mořská duha","Spoj krátkou přeháňku nad přístavem se sluncem.",Bow,5),
-            new Order("Přílivová zkouška","Vyvolej nad jezerem bouřku bez tornáda.",Storm,7),
-            new Order("Sušárna dřeva","Zařiď suché vedro na pile. Dej pozor na požár.",Heat,5),
-            new Order("Hasičská hlídka","Zavlaž údolí a sleduj déšť v ulicích.",Rain,6,true),
-            new Order("Závody na hřebeni","Připrav na hřebeni sníh bez vánice.",Snow,8),
-            new Order("Barevný signál","Ukaž divákům duhu nad náměstím. Sleduj ji z města.",Bow,5,true),
-            new Order("Žíznivé obilí","Déšť nad polem má zachránit osivo.",Rain,6),
-            new Order("Sklizeň","Dopřej kombajnům slunce. Zkontroluj sklizeň z města.",Clear,6,true),
-            new Order("Kroupy na obzoru","Zažeň kroupy silným větrem bez deště.",Gale,6),
-            new Order("Poslední sad","Zastiň sad. Půda už víc vody nepojme.",Overcast,7),
-            new Order("Vyschlá studna","Dostaň vláhu k oáze. Přivolej déšť.",Rain,6),
-            new Order("Solární pole","Vrať solárním panelům slunce.",Clear,7),
-            new Order("Písečná zeď","Zastav písek deštěm. Ověř zásah na místě.",Rain,6,true),
-            new Order("Studený stín","Zchlaď město oblačností bez srážek.",Overcast,8),
-            new Order("Za závojem","Vyžeň smog z údolí silným větrem.",Gale,7),
-            new Order("Nouzový okruh","Nabij nouzové články bouřkou.",Storm,6),
-            new Order("Chladicí věže","Přiveď ke chladičům vydatný déšť.",Rain,8),
-            new Order("Čistý vzduch","Ověř z ulic, že po dešti vyšla duha.",Bow,4,true),
-            new Order("Praskliny v ledu","Zasněž trhliny u základny.",Snow,7),
-            new Order("Polární noc","Pomoz turbínám obnovit proud silným větrem.",Gale,7),
-            new Order("Bílá tma","Prověř odolnost vysílače ve vánici.",Blizzard,6),
-            new Order("Poslední let","Vyjasni oblohu pro záchranáře. Ověř přílet z města.",Clear,6,true),
-            new Order("Žhavé pobřeží","Zalij hořící pobřeží deštěm.",Rain,7),
-            new Order("Popel ve vzduchu","Rozfoukej mrak popela silným větrem.",Gale,6),
-            new Order("Uzemnění","Svedením blesků do jímky odlehči síti.",Storm,6),
-            new Order("Poslední bouře","Po dešti vytvoř duhu. Z města potvrď spojení.",Bow,5,true)
-        };
+        public static readonly Order[] Orders=MissionCatalog.Create();
         public enum Defect { None, Fuse, Hot, Module }
         public enum Status { Tutorial, Story, Free, Won, Expired }
         public Status State;
@@ -126,7 +98,7 @@ namespace Tempest
         public bool Sensors=>Profile.Own(2);
         public int Capacity=>Profile.Own(0)?160:100;
         public int ChargeMax=>Profile.Own(1)?160:100;
-        public int Mission=>Level*4+Mathf.Min(3,Stage);
+        public int Mission=>Level*Career.PerCity+Mathf.Min(Career.PerCity-1,Stage);
         public Order Current=>Orders[Mission];
         public int TimeLimit=>Level==0?300:Level==1?270:245;
         public bool Dirty { get { for(int i=0;i<5;i++) if(Dial[i]!=Live[i]) return true; return false; } }
@@ -367,7 +339,6 @@ namespace Tempest
         {
             if(!Running || !Armed || Transition>0 || !Operational || NeededModule>=0 || !Has(ActiveMask,Current.Effect)) return false;
             if(Current.Visit && !inTown) return false;
-            if(Mission==11 && (Basin>.16f || Live[Wind]>25)) return false;
             return true;
         }
         void Complete()
@@ -376,7 +347,7 @@ namespace Tempest
             Bonus+=saved;
             Reward((Level+1)*160+saved);
             Stage++; Held=0; Armed=false; UsedWater=UsedEnergy=0;
-            if(Stage==4)
+            if(Stage==Career.PerCity)
             {
                 State=Status.Won; int speed=Mathf.CeilToInt(Remaining)*2; Bonus+=speed;
                 Reward(speed); Profile.chapters=Mathf.Max(Profile.chapters,Level+1);

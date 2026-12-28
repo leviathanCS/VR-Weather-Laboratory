@@ -15,6 +15,7 @@ namespace Tempest
         Mesh orchard;
         Vector3[] basePose, bentPose;
         int[] treeEnds;
+        Vector4[] lastBend;
         Transform lake, floatGauge, growing, furrows, festival;
         float lakeLevel = .22f, floodLevel = .22f, flow, bendClock;
         readonly float[] rpm=new float[2], rotorAngle=new float[2];
@@ -243,6 +244,7 @@ namespace Tempest
         void BuildOrchard()
         {
             treeEnds = new int[saplings.Count];
+            lastBend = new Vector4[saplings.Count];
             for(int i=0;i<saplings.Count;i++)
             {
                 (Vector3 p, float size, float r) = saplings[i];
@@ -250,7 +252,7 @@ namespace Tempest
                 treeEnds[i]=points.Count;
             }
             basePose=points.ToArray();
-            bentPose=new Vector3[basePose.Length];
+            bentPose=(Vector3[])basePose.Clone();
             orchard=Finish("Wind through the trees",true).GetComponent<MeshFilter>().sharedMesh;
         }
 
@@ -270,10 +272,12 @@ namespace Tempest
             if(orchard==null)return;
             bendClock-=dt;
             if(bendClock>0) return;
-            bendClock=front==null?.034f:1f/(12+9*front.Quality);
+            float interval=front==null?.034f:1f/(12+9*front.Quality);
+            bendClock=Mathf.Max(0,bendClock+interval);
             Vector3 downwind=front==null?X:Ring(front.Heading*Mathf.Deg2Rad);
             Vector3 tangent=Vector3.Cross(Y,downwind);
             // Keep the roots fixed and sweep the crowns with a travelling gust.
+            bool changed=false;
             int j=0;
             for(int i=0;i<saplings.Count;i++)
             {
@@ -284,6 +288,11 @@ namespace Tempest
                 float lean=strength*(.16f+.121f*Mathf.Sin(phase)+.044f*Mathf.Sin(phase*1.81f));
                 float curl=.06f*strength*Mathf.Sin(phase*.79f);
                 Vector3 slope=(downwind*lean-Y*(.44f*lean*lean)+tangent*curl)/saplings[i].height;
+                // Keep untouched crowns in the previous vertex buffer. This also
+                // suppresses the entire mesh upload in calm weather.
+                var bend=new Vector4(slope.x,slope.y,slope.z,loss);
+                if(lastBend[i]==bend){j=treeEnds[i];continue;}
+                lastBend[i]=bend;changed=true;
                 for(;j<treeEnds[i];j++)
                 {
                     float dy=basePose[j].y-p.y;
@@ -298,7 +307,7 @@ namespace Tempest
                     bentPose[j]=v;
                 }
             }
-            orchard.SetVertices(bentPose,0,bentPose.Length,MeshUpdateFlags.DontRecalculateBounds);
+            if(changed)orchard.SetVertices(bentPose,0,bentPose.Length,MeshUpdateFlags.DontRecalculateBounds);
         }
     }
 }

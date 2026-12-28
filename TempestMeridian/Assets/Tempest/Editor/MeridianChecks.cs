@@ -1,58 +1,67 @@
-using UnityEngine;
+using System.Collections.Generic;
 using UnityEditor.Build;
+using UnityEngine;
+
 namespace Tempest.Editor
 {
-    static class MeridianChecks
+    public static class MeridianChecks
     {
-        static void Assert(bool ok,string name)
+        static void Check(bool ok,string detail)
         {
-            if(!ok)throw new BuildFailedException("MeridianChecks failed: "+name);
+            if(!ok)throw new BuildFailedException("MeridianChecks failed: "+detail);
         }
+
         public static void Run()
         {
-            Assert(Forecast.Cities.Length==10&&Forecast.Events.Length==30&&RainTrial.Calls.Length==40,"catalogue");
-            var old=new Career{Records=new int[20],Stars=new int[20],Credits=685,Unlocked=10,Found=17};
-            old.Records[7]=1033;old.Stars[7]=3;
-            var c=Career.Load(old.Save());
-            Assert(c.Records[7]==1033&&c.Stars[7]==3&&c.Stars.Length==40&&c.Unlocked==10&&c.Credits==685&&c.Found==17,"legacy save");
-            for(int i=0;i<10;i++)
+            Check(Forecast.Cities.Length*Career.PerCity==Career.MissionCount,"city size");
+            var c=new Career();
+            Check(!c.CanPlay(0)&&!c.CanPlay(-1)&&!c.CanPlay(50),"setup gate and bounds");
+            c=Career.Load("{\"Credits\":930,\"Started\":true,\"Installed\":1,\"Stars\":[3,2,3],\"Records\":[5],\"Unlocked\":40,\"Quality\":1,\"Order\":2,\"Mounted\":true}");
+            Check(c.Started&&c.Has(0)&&c.Mounted&&c.Stowed&&c.Order==2&&c.Credits==930&&c.Quality==1,"migrate commissioned station and paid hardware");
+            Check(c.Frontier==0&&c.StarsCount==0&&c.Records[0]==0&&!c.CanPlay(5),"obsolete task ids do not grant progression");
+            c=new Career{Started=true,Credits=900};
+            int timed=0;
+            var names=new HashSet<string>();
+            foreach(var m in Forecast.Orders)
             {
-                var game=new RainTrial(true,i,c,i*4);
-                Assert(game.Region==c.Map[i]&&game.Site(0).Length>0&&game.Sim.Level==i,"region "+i);
+                Check(names.Add(m.Name)&&m.Reward>0&&m.ReplayReward>0&&m.ReplayReward<m.Reward,"unique tasks and fair replay "+m.Name);
+                Check(!string.IsNullOrEmpty(m.Goal)&&!string.IsNullOrEmpty(m.Message)&&!string.IsNullOrEmpty(m.Hint),"complete task "+m.Name);
+                if(m.Limit>0)timed++;
             }
-            var t=new RainTrial(true,6,c,24);
-            var neighbour=c.Map[t.Downwind];
-            float water=neighbour.water;
-            t.Change(RainTrial.Moisture,.86f);t.Change(RainTrial.Mist,.86f);
-            t.Change(RainTrial.Release,1);t.Drop(RainTrial.Release);
-            for(int j=0;j<320;j++)t.Tick(.05f,false,false);
-            var again=Career.Load(c.Save());
-            Assert(t.Region.damage>.04f&&t.Region.growth>.6f&&neighbour.water<water,"weather consequences");
-            Assert(again.Map[6].damage==t.Region.damage&&again.Map[6].growth==t.Region.growth,"return to district");
-            var eco=new Career();eco.Settle(2,true,3,0);
-            t=new RainTrial(true,0,eco,0);
-            for(int i=0;i<910;i++)t.Tick(.1f,false,false);
-            Assert(eco.LastPay>0&&eco.Credits==eco.LastPay&&eco.Map[0].building>0,"periodic income");
-            int endings=0;
-            for(int i=1;i<=2;i++)for(int j=1;j<=2;j++)
+            Check(timed==17,"timed mission distribution");
+            for(int city=0;city<10;city++)
             {
-                var story=new Career{Unlocked=24};
-                Assert(story.ChoiceDue,"decision triggered");
-                story.Decide(i);story=Career.Load(story.Save());
-                Assert(!story.ChoiceDue&&story.NextStory==(i==1?24:28)&&story.Map[i==1?7:6].damage>.2f,"rescue order");
-                for(int n=0;n<16;n++)
+                int start=city*5;
+                Check(c.Frontier==city&&c.Completed(city)==0,"frontier "+city);
+                for(int i=0;i<8;i++)
+                    Check(c.Available(i)==(city>=c.UnlockCity(i)),"module availability "+i);
+                foreach(int offset in new[]{4,1,1,3,0,2})
                 {
-                    int job=story.NextStory;
-                    Assert(story.Stars[job]==0,"no repeated assignment");
-                    Assert(Career.Section(job)==(n<8?5:6),"chapter follows chosen rescue route");
-                    story.Stars[job]=1;story.Unlocked=Mathf.Max(job+1,story.Unlocked);
+                    int job=start+offset;
+                    Check(c.CanPlay(job)&&c.CanPlay(0)&&!c.CanPlay(start+5),"unordered selection and replay "+job);
+                    var t=new RainTrial(false,city,c,job);
+                    Check(t.GoalSite>=0&&t.GoalSite<Front.Places[city].Length,"radar site "+job);
+                    Check(!t.TargetSet && !t.AimConfirmed && t.Sky.Target!=t.GoalSite,"start outside the target sector");
+                    if(city==0)Check(!t.Timed,"untimed practice");
+                    if(t.Task.Module>=0)Check(c.Available(t.Task.Module),"module purchasable before use "+job);
+                    if(t.Timed)
+                    {
+                        t.Elapsed=t.Task.Limit-.01f;
+                        t.Tick(.04f,false,false);
+                        Check(t.Failed&&t.Earned==0&&c.Completed(city)<5,"missed deadline never unlocks a city");
+                    }
+                    c.Stars[job]=1;
+                    c.Records[job]=100+job;
+                    c.Settle(job,true,1,0);
+                    c=Career.Load(c.Save());
+                    Check(c.Stars[job]==1&&c.Records[job]==100+job&&c.Unlocked==c.StarsCount,"round trip "+job);
                 }
-                Assert(story.ChoiceDue&&story.Unlocked==40,"reunited branches");
-                story.Decide(j);story=Career.Load(story.Save());endings|=1<<story.Ending;
-                Assert(!story.ChoiceDue&&story.Ending>0,"final choice persisted");
+                Check(c.Completed(city)==5&&c.Frontier==Mathf.Min(city+1,9),"no star threshold");
             }
-            Assert(endings==30,"four endings");
-            Debug.Log("MeridianChecks passed · 10 regions, cross-region effects, income, migration, both rescue orders and 4 endings.");
+            Check(c.StarsCount==50&&c.CanPlay(49)&&c.CanPlay(0),"all cities replayable");
+            var art=Resources.Load<Texture2D>("RouteChart");
+            Check(art&&art.width==1024&&art.height==1024,"tablet atlas");
+            Debug.Log("MeridianChecks passed · 10 cities, 50 unique jobs, 17 clocks, save migration, locks and replay.");
         }
     }
 }

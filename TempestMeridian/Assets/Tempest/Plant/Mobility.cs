@@ -40,10 +40,11 @@ namespace Tempest
         {
             if((end-from).sqrMagnitude<.054f || !ClearAisle(end.x,end.z))return false;
             if(Mathf.Abs(Mathf.Abs(end.x)-4)<.36f)return false;
-            if(end.z< -4.18f||end.z> -2.22f)return false;
-            for(int j=1;j<=16;j++)
+            if(end.z< -4.18f)return false;
+            int slices=Mathf.Max(1,Mathf.CeilToInt(Vector3.Distance(from,end)/AisleStep));
+            for(int j=1;j<slices;j++)
             {
-                Vector3 p=Vector3.Lerp(from,end,j/16f);
+                Vector3 p=Vector3.Lerp(from,end,j/(float)slices);
                 if(!ClearAisle(p.x,p.z))return false;
             }
             return true;
@@ -55,7 +56,7 @@ namespace Tempest
                 if(stick.magnitude<.25f)ignoreStick=false;
                 return false;
             }
-            if(cancel||Calibrating||paused||spot==3||training==3||hands[0].Held>=0||hands[1].Held>=0)
+            if(shopHand!=null||cancel||Calibrating||paused||spot==3||training==3||hands[0].Held>=0||hands[1].Held>=0)
             {
                 if(plotting){CancelArc();ignoreStick=true;}
                 return false;
@@ -105,6 +106,16 @@ namespace Tempest
         {
             if(Calibrating||training==3){Travel(Recommended());return;}
             int next=trial.Next;
+            if(shopHand!=null)return;
+            if(InStore)
+            {
+                int target=hands[1].ShopHover>=0?hands[1].ShopHover:hands[0].ShopHover;
+                if(target<0)target=shop>=0?DisplayId:trial.Needed>=0?trial.Needed:1;
+                Travel(6);
+                if(!closeUp)approachShop=target;
+                return;
+            }
+            if(next==Market){VisitShop();return;}
             if(spot==3){Travel(2);return;}
             if(next>=0&&Zone[next]!=spot) { Travel(Zone[next]);return; }
             if(next<0&&trial.Guided&&trial.Task.Visit){Travel(3);return;}
@@ -113,6 +124,7 @@ namespace Tempest
             if(id<0||Zone[id]!=spot){Travel(Recommended());return;}
             Travel(spot);approach=id;
         }
+        int approachShop=-1;
         void Location(int target)
         {
             closeUp=false;
@@ -120,17 +132,24 @@ namespace Tempest
             {
                 feet=landingFeet;closeUp=feet.z> -2.64f||feet.z< -3.96f;
             }
+            else if(target==6&&approachShop>=0)
+            {
+                feet.x=approachShop<DisplayId?ShopSite(approachShop).x:ShopPoint(0).x;
+                feet.z=-4.06f;
+                closeUp=true;
+            }
             else if(approach>=0 && Zone[approach]==target)
             {
                 Vector3 p=trial.Point(approach);
                 if(Portable(approach)||approach==Hose)
-                    p=Vector3.Lerp(p,Origin(target)+Rotate(target,Target(approach)),.43f);
+                    p=Vector3.Lerp(p,Origin(target)+Rotate(target,Target(approach)),.5f);
                 feet.x=p.x;
-                feet.z=Back(target)?-4.24f:-2.265f;
+                // Centred between both contacts, within the same aisle bounds as walking.
+                feet.z=Back(target)?-4.34f:-2.20f;
                 closeUp=true;
             }
             if(xr)feet.y+=career.HeightOffset*.08f;
-            approach=-1;
+            approach=approachShop=-1;
         }
         float ArrivalYaw=>blink?landingYaw:spot==3&&town==2?-32:Back(spot)?180:0;
         void SyncOrientation()

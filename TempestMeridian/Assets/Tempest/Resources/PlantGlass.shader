@@ -78,13 +78,13 @@ Shader "Tempest/PlantGlass"
                     half haze=saturate(1-dot(p,p)+.11h*eddy);
                     return half4(half3(.84,.93,.99)*gain,haze*haze*i.lens.x*(.237h+.14h*eddy));
                 }
-                half edge=i.lens.x*i.lens.x;
+                half edge=saturate(i.lens.x)*saturate(i.lens.x);
                 if(i.uv.z>.5)
                 {
-                    half glint=smoothstep(.86h,.97h,cos(i.uv.y*5.0+.36));
+                    half glint=smoothstep(.82h,.995h,cos(i.uv.y*5.0+.36));
                     half reflection=smoothstep(.922h,.986h,cos(i.uv.y*3.0-.62));
                     half3 glass=lerp(half3(.34,.61,.77),half3(.89,.99,1),glint);
-                    return half4(glass*gain,.045h+.48h*edge+.30h*glint+.15h*reflection);
+                    return half4(glass*gain,.028h+.42h*edge+.23h*glint+.12h*reflection);
                 }
                 float x=i.uv.x-_Flow.x;
                 float r=i.uv.y;
@@ -100,7 +100,7 @@ Shader "Tempest/PlantGlass"
                 float current=abs(frac(x*.47+.02*sin(r*4))-.5);
                 float charge=surge*(1-smoothstep(.014,.138,current));
                 water+=float3(.37,.69,.58)*charge+float3(.018,.19,.12)*surge;
-                return half4(water*gain,saturate(.41+.34*level+.21*pulse+.46*charge)*saturate(_Flow.y*7+surge));
+                return half4(water*gain,saturate(.33+.36*level+.21*pulse+.46*charge)*saturate(_Flow.y*7+surge));
             }
             ENDHLSL
         }

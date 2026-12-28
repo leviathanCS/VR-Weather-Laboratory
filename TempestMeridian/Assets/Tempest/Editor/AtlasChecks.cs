@@ -11,17 +11,20 @@ namespace Tempest.Editor
     {
         public static void Run()
         {
-            Check(F.Orders.Length==40 && Areas.Length==40,"40 jobs mapped to aim points");
-            Campaign(false,1f/30);
-            Campaign(true,1f/72);
-            Guidance();
-            Constraints();
+            Check(F.Orders.Length==50 && Areas.Length==50,"50 tasks mapped to radar sites");
+            var idle=new RainTrial(true);
+            Commission(idle);
+            Check(idle.Free&&!idle.Allowed(Release),"idle weather interlock");
+            var c=Reload(idle.Book);c.Credits=5000;
+            Check(!c.Buy(5),"rotor initially locked");
+            var t=new RainTrial(false,0,c,2);
+            t=UpgradeAndReload(t,7);
+            t=UpgradeAndReload(t,0);
+            Check(t.Sim.Capacity==160 && t.Sim.ChargeMax==160,"capacity upgrades");
+            ServicePractice();
             RepairsDuringDelivery();
-            UpgradeEffects();
             Recoveries();
-            Failures();
-            WeatherHistory();
-            Debug.Log("AtlasChecks passed · 40 jobs at 30 and 72 Hz, 8 upgrades, reloads, weather history, interlocks, outages, repair and retries.");
+            Debug.Log("AtlasChecks passed · physical setup, reload, installation, power, water, four repair drills and live faults.");
         }
 
         static void Check(bool ok,string detail)
@@ -94,14 +97,17 @@ namespace Tempest.Editor
             var c=Career.Load(book.Save());
             Check(c!=book && c.Credits==book.Credits && c.Installed==book.Installed &&
                   c.Unlocked==book.Unlocked && c.Found==book.Found && c.Started==book.Started &&
+                  c.RepairTrained==book.RepairTrained && c.RadarTrained==book.RadarTrained &&
                   c.Order==book.Order && c.Stowed==book.Stowed && c.Mounted==book.Mounted &&
+                  c.InputRevision==1 && c.Smooth==book.Smooth && c.Precise==book.Precise &&
+                  c.LeftHand==book.LeftHand && c.SmallTurns==book.SmallTurns && c.HeightOffset==book.HeightOffset &&
                   c.Quality==book.Quality && c.HideHints==book.HideHints && c.Muted==book.Muted,"career round trip");
-            for(int i=0;i<40;i++)
+            for(int i=0;i<Career.MissionCount;i++)
                 Check(c.Records[i]==book.Records[i] && c.Stars[i]==book.Stars[i],"lost result "+i);
             return c;
         }
 
-        static RainTrial Resume(RainTrial t)=>new RainTrial(false,t.Job/4,Reload(t.Book),t.Job);
+        static RainTrial Resume(RainTrial t)=>new RainTrial(false,t.Job/Career.PerCity,Reload(t.Book),t.Job);
 
         static RainTrial UpgradeAndReload(RainTrial t,int upgrade)
         {
@@ -125,15 +131,6 @@ namespace Tempest.Editor
             t=Resume(t);
             Check(t.Upgrade(upgrade) && !t.Allowed(Crate) && !t.Allowed(Wire),"persisted upgrade "+upgrade);
             return t;
-        }
-
-        static void Aim(RainTrial t,int site,float frame)
-        {
-            Act(t,Wheel,site*.2f);
-            Check(t.TargetSet && t.Sky.Target==site,"aim "+site);
-            Wait(t,5.3f,frame);
-            Vector2 pos=Front.Sites[site];
-            Check(t.Sky.Weight(pos.x,pos.y)>.9f,"arrival at sector "+site);
         }
 
         static void Recipe(RainTrial t,int effect,bool excessive=false)
@@ -162,119 +159,13 @@ namespace Tempest.Editor
             Check(t.Sim.Applied && !t.Sim.Dirty && !t.CanPull && t.Sim.Transition>0,"release "+t.Job);
         }
 
-        static void Complete(RainTrial t,float frame)
-        {
-            int job=t.Job,effect=t.Task.Effect;
-            Check(!t.Down && t.Needed<0 && t.Next==Wheel,"ready to aim "+job);
-            Check(t.Sim.Water==t.Sim.Capacity && t.Sim.Energy==t.Sim.ChargeMax,"fresh supplies "+job);
-            Check(t.Sim.Capacity==(t.Upgrade(7)?160:100) && t.Sim.ChargeMax==(t.Upgrade(0)?160:100),"capacity "+job);
-            Aim(t,t.GoalSite,frame);
-            if(effect==F.Bow)
-            {
-                Recipe(t,F.Rain);
-                Wait(t,4.1f,frame);
-                Check(t.Sim.RainMemory>0 && !t.Won,"rain before rainbow "+job);
-                Recipe(t,F.Clear);
-            }
-            else Recipe(t,effect);
-            if(t.Task.Visit)
-            {
-                Wait(t,t.Task.Seconds+2,frame);
-                Check(!t.Over && t.Progress==0,"visit required "+job);
-                t.InTown=true;
-            }
-            if(job==0)
-            {
-                Wait(t,7.3f,frame);
-                Check(t.Harvest>=98 && t.Damage<1 && !t.Over,"correct irrigation pending shutdown");
-                Guided(t,StopBar);
-            }
-            else
-            {
-                for(int i=0;i<Mathf.CeilToInt(24/frame) && !t.Over;i++) t.Tick(frame,false,false);
-            }
-            Check(t.Won && !t.Failed && t.FinalScore>0 && t.Stars>=1 && t.Stars<=3 && t.Earned>0,
-                $"job {job} incomplete: effect {effect}, actual {t.Sim.ActiveMask}, status {t.Progress}, next {t.Next}, fault {t.Sim.Fault}");
-            Check(F.Has(t.Book.Found,effect) && t.Book.Unlocked==job+1 && t.Book.Stars[job]==t.Stars &&
-                t.Book.Records[job]==t.FinalScore,"result persistence "+job);
-            int credits=t.Book.Credits;
-            Wait(t,1,frame);
-            t.Shutdown();
-            Check(t.Book.Credits==credits && t.Next==-1,"terminal result paid once "+job);
-        }
-
-        static void Campaign(bool full,float frame)
-        {
-            var book=new Career{Quality=1,HideHints=full,Muted=true};
-            Check(!book.Buy(0) && !book.Buy(-1) && !book.Buy(8),"shop rejects unavailable purchases");
-            int[] shopping={0,1,2,4,6,7,3,5};
-            int cursor=0;
-            for(int job=0;job<40;job++)
-            {
-                var t=new RainTrial(false,job/4,book,job);
-                if(job==0)Commission(t);
-                else
-                {
-                    if(full && cursor<shopping.Length && book.Credits>=Career.Price[shopping[cursor]])
-                        t=UpgradeAndReload(t,shopping[cursor++]);
-                    while(t.Needed>=0)
-                    {
-                        Check(t.Next==Pad,"required module shows shop "+job);
-                        t=UpgradeAndReload(t,t.Needed);
-                    }
-                }
-                Complete(t,frame);
-                book=Reload(t.Book);
-            }
-            Check(book.Unlocked==40 && book.Credits>0,"career finish");
-            Check(book.Installed==(full?255:(1<<3)|(1<<5)),"optional and required upgrades");
-            for(int effect=0;effect<11;effect++) Check(F.Has(book.Found,effect),"missing effect "+effect);
-        }
-
-        static void Guidance()
-        {
-            // Let the hint system select controls, including transitions, the two-part
-            // rainbow recipe, the first manual stop and the required town visits.
-            for(int job=0;job<40;job++)
-            {
-                var t=new RainTrial(false,job/4,new Career{Installed=(1<<3)|(1<<5)},job);
-                int effect=t.Task.Effect;
-                for(int n=0;n<100 && !t.Over;n++)
-                {
-                    int id=t.Next;
-                    bool snow=effect==F.Snow || effect==F.Blizzard;
-                    bool sun=effect==F.Clear || effect==F.Heat || effect==F.Bow && t.Sim.RainMemory>0;
-                    if(id<0)
-                    {
-                        if(t.Task.Visit)t.InTown=true;
-                    }
-                    else if(id!=Release || t.CanPull)
-                    {
-                        float value=id switch
-                        {
-                            Wheel=>t.GoalSite*.2f,
-                            Heat=>snow?.16f:effect==F.Heat?1:.64f,
-                            Moisture=>sun || effect==F.Overcast?.25f:.75f,
-                            Mist=>sun?.15f:.75f,
-                            Blower=>effect==F.Tornado?.90f:effect==F.Storm?.60f:.80f,
-                            Charge=>effect==F.Tornado?.90f:.65f,
-                            _=>1
-                        };
-                        Act(t,id,value);
-                    }
-                    Wait(t,.45f);
-                }
-                Check(t.Won,$"guidance for job {job} stalled at {t.Next}, progress {t.Progress}");
-            }
-        }
-
         static void RepairsDuringDelivery()
         {
             // A pending rack can be wired during a power failure. Refitting the
             // station must not mark the damaged part as installed before repair.
             for(int module=0;module<4;module++)
             {
-                var t=new RainTrial(true,0,new Career{Credits=Career.Price[7]});
+                var t=new RainTrial(true,0,new Career{Started=true,Installed=40,Credits=Career.Price[7]});
                 Check(t.Buy(7),"order before failure");
                 Wait(t,2);
                 Act(t,Crate);
@@ -288,59 +179,30 @@ namespace Tempest.Editor
             }
         }
 
-        static void Constraints()
+        static void ServicePractice()
         {
-            // Merely generating the requested phenomenon cannot bypass secondary objectives.
-            foreach(int job in new[]{11,12,15,18})
+            foreach(int part in new[]{Cartridge,Cell,Cool,Spare})
             {
-                var t=new RainTrial(false,job/4,new Career{Installed=255},job);
-                t.InTown=true;
-                Aim(t,t.GoalSite,.05f);
-                if(job==11)
-                {
-                    Recipe(t,F.Flood);
-                    Wait(t,10);
-                    Check(t.Sim.Basin>.95f,"high water established");
-                    Recipe(t,F.Clear);
-                    Wait(t,4.5f);
-                    Check(t.Sim.Basin>.16f && t.Progress==0,"wait for flood to subside");
-                }
-                else
-                {
-                    if(job==12)
-                    {
-                        Recipe(t,F.Rain);
-                        Wait(t,1);
-                        Act(t,Blower,.8f);
-                        Act(t,Release);
-                    }
-                    else Recipe(t,job==15?F.Tornado:F.Blizzard);
-                    Wait(t,t.Task.Seconds+1.6f);
-                    Check(F.Has(t.Sim.ActiveMask,t.Task.Effect) && t.Progress==0 && !t.Over,
-                        "secondary objective "+job);
-                    Recipe(t,t.Task.Effect);
-                }
-                Wait(t,12);
-                Check(t.Won,"secondary objective retry "+job);
+                var operatorSave=new Career{Started=true,RadarTrained=true,Credits=387,Order=7,Stowed=true,Installed=5};
+                operatorSave.Stars[0]=2;operatorSave.Records[0]=759;operatorSave.Unlocked=operatorSave.StarsCount;
+                var t=new RainTrial(true,0,operatorSave);
+                t.StartRepairPractice(part);
+                Check(t.RepairLesson&&t.ShowRepair&&t.Next==Lamp&&!t.Allowed(Door)&&!t.Allowed(Cut)&&
+                    !t.Allowed(Ignition)&&!t.Allowed(part),"ordered service lesson "+part);
+                t.StartRadarPractice();t.EndRepairPractice();
+                Wait(t,8);
+                Check(!t.RadarLesson&&t.RepairLesson&&!t.Book.RepairTrained&&t.Elapsed==0&&t.Next==Lamp,
+                    "no free completion or time pressure "+part);
+                Recover(t,part);
+                t.EndRepairPractice();
+                var saved=Reload(t.Book);
+                Check(saved.RepairTrained&&saved.RadarTrained&&!t.Practising&&!t.Sky.Blackout&&t.CityCut==0&&
+                    saved.Credits==387&&saved.Order==7&&saved.Stowed&&saved.Installed==5&&saved.Stars[0]==2&&
+                    saved.Records[0]==759&&t.Next==Unit,"drill preserves mission history and pending delivery "+part);
+                var mission=new RainTrial(false,0,saved,0);
+                mission.StartRepairPractice(part);
+                Check(!mission.Practising&&!mission.Down,"drill blocked while playing");
             }
-        }
-
-        static void UpgradeEffects()
-        {
-            var t=new RainTrial(false,1,new Career{Installed=255},4);
-            Check(F.Degrees(t.Sim.Dial[F.Temp])<=0,"thermostat presets winter");
-            Check(t.Sim.Sensors && t.Sim.Connected(F.Rotor) && t.Sim.Connected(F.Ion),"upgraded controls");
-            Recipe(t,F.Snow);
-            Wait(t,5);
-            Check(t.Sim.Water>159 && t.Sim.UsedWater>8,"pump feeds the reservoir while snowing");
-            Check(t.Sim.Energy<160 && t.Sim.HeatLoad<1,"cooling with a load");
-            Act(t,StopBar);
-            Act(t,Ignition);
-            Wait(t,.5f);
-            Check(t.Sim.Energy==160 && !t.Sim.Charging,"dynamo");
-            var simple=new RainTrial(false,1,new Career(),4);
-            Check(!simple.Allowed(Charge) && !simple.Allowed(Jumper),"lightning hardware locked");
-            Check(t.Sky.Radius<simple.Sky.Radius,"radar narrows the front");
         }
 
         static void Recover(RainTrial t,int replacement)
@@ -357,8 +219,8 @@ namespace Tempest.Editor
 
         static void Recoveries()
         {
-            var t=new RainTrial(true);
-            Check(!t.Guided && t.Next==-1 && t.Upgrade(3) && t.Upgrade(5),"sandbox");
+            var t=new RainTrial(false,0,new Career{Started=true,Installed=40},3);
+            Check(t.Guided && !t.Timed && t.Upgrade(3) && t.Upgrade(5),"untimed repair test");
             Recipe(t,F.Tornado);
             Wait(t,8.5f);
             Check(t.Sky.Blackout && !t.Blackout,"storm cuts city first");
@@ -375,7 +237,7 @@ namespace Tempest.Editor
             Check(t.Sim.Connected(F.Rotor),"replacement rotor online");
             Recipe(t,F.Clear);
             Wait(t,280);
-            Check(t.Sim.Energy<=0 && !t.Over,"battery depletion in sandbox");
+            Check(t.Sim.Energy<=0 && !t.Over,"battery depletion during untimed challenge");
             Recover(t,Cell);
             Check(t.Sim.Energy==t.Sim.ChargeMax,"new battery");
             Recipe(t,F.Rain);
@@ -393,46 +255,5 @@ namespace Tempest.Editor
             Check(t.Sky.Rain>0 && !t.Over,"operational after repairs");
         }
 
-        static void Failures()
-        {
-            var t=new RainTrial();
-            Commission(t);
-            Aim(t,0,.05f);
-            Recipe(t,F.Rain,true);
-            Wait(t,12);
-            Check(t.Failed && !t.Won && t.Damage>=75 && t.Book.Unlocked==0 && t.Earned==0,"crop loss");
-            var retry=Resume(t);
-            Check(!retry.Over && retry.Harvest==0 && retry.Damage==0 && !retry.Down,"retry preserves commissioning");
-            var timed=new RainTrial(false,0,new Career(),1);
-            Wait(timed,321);
-            Check(timed.Failed && !timed.Won && timed.FinalScore==0 && timed.Book.Unlocked==0,"missed deadline");
-            var wrong=new RainTrial(false,0,new Career(),1);
-            Recipe(wrong,F.Clear);
-            Wait(wrong,9);
-            Check(!wrong.Over && wrong.Progress==0,"wrong area never counts");
-            Aim(wrong,wrong.GoalSite,.05f);
-            Wait(wrong,7);
-            Check(wrong.Won,"steering an active front recovers");
-        }
-
-        static void WeatherHistory()
-        {
-            var t=new RainTrial(true);
-            Recipe(t,F.Rain);
-            Wait(t,4);
-            Check(t.Sim.RainMemory>0,"rain logged");
-            Act(t,StopBar);
-            Wait(t,36);
-            Recipe(t,F.Clear);
-            Wait(t,2);
-            Check(t.Sim.Sunbow==0 && !F.Has(t.Sim.ActiveMask,F.Bow),"rainbow window expired");
-            int old=t.Book.Credits;
-            Recipe(t,F.Clear);
-            Wait(t,3);
-            Check(t.Book.Credits==old,"repeat discovery has no second reward");
-            Recipe(t,F.Snow);
-            Wait(t,6);
-            Check(t.Sky.SnowCoverAt(0,12.85f)>.1f && t.Sky.SnowCoverAt(-1.9f,3.05f)<.05f,"regional snow");
-        }
     }
 }

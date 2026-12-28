@@ -261,6 +261,7 @@ namespace Tempest
                 Vector3 b=Vector3.Lerp(from,to,t)+X*(Mathf.Sin(t*8.331f)*bend);
                 float width=w*(1+.18f*Mathf.Sin(t*14.23f));
                 Lane(a+Y*.015f,b+Y*.015f,width+.318f,Obsidian);
+                ShoreLine(a,b,width*.5f+BodyRadius,Solid);
                 Lane(a+Y*.019f,b+Y*.019f,width,Lava);
                 Lane(a+Y*.023f,b+Y*.023f,width*.341f,Magma);
                 Spire(Lava,b+Y*.018f,width*.496f,width*.457f,.002f,8);

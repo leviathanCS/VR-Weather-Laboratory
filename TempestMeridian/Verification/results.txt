@@ -1,26 +1,28 @@
-TEMPEST: Meridian 6.2.1
+TEMPEST: Meridian 7.3.0
 Poslední meteorologická stanice
 Unity 6000.7.1f1
-Offline Editor tests and automated macOS player. Simulated Touch and Touch Plus input.
-No physical headset, tracking quality, vibration or device frame-rate verification.
+Automated checks on macOS, with simulated controller inputs and mission timing.
+Headset frame rate, haptics, tracking accuracy and comfort require testing on the device.
 
-DOCK: contaminated frames 0/24, peak edge pixels 0, LED toggles 0
-
-ForecastChecks passed · 12 story orders in sequence, 11 effects, commissioning, modules, weather history, resources, repairs, upgrades and deadlines.
-AtlasChecks passed · 40 jobs at 30 and 72 Hz, 8 upgrades, reloads, weather history, interlocks, outages, repair and retries.
-ShiftChecks passed · 5 incidents, seeded waves, fuse, restart, bonuses, sandbox options and weather timing.
-MeridianChecks passed · 10 regions, cross-region effects, income, migration, both rescue orders and 4 endings.
+Mac
+AtlasChecks passed · physical setup, reload, installation, power, water, four repair drills and live faults.
+MeridianChecks passed · 10 cities, 50 unique jobs, 17 clocks, save migration, locks and replay.
+ForecastChecks passed · 11 effects, commissioning, modules, weather history, resources, repairs, upgrades.
 PhenomenaChecks passed · 30 catalogue entries, 19 releases, weather history, region and time gates, single payments.
-CivicChecks passed · 5 requests, aim, continuous hold, one-off credits, 4 technologies, save migration.
+RouteSimulationChecks passed · 50 missions at 72 and 90 Hz, 17 deadlines, 10 replays per pass, gates, targeting, commissioning, shopping and STOP.
+
+Android
+AtlasChecks passed · physical setup, reload, installation, power, water, four repair drills and live faults.
+MeridianChecks passed · 10 cities, 50 unique jobs, 17 clocks, save migration, locks and replay.
+ForecastChecks passed · 11 effects, commissioning, modules, weather history, resources, repairs, upgrades.
+PhenomenaChecks passed · 30 catalogue entries, 19 releases, weather history, region and time gates, single payments.
+RouteSimulationChecks passed · 50 missions at 72 and 90 Hz, 17 deadlines, 10 replays per pass, gates, targeting, commissioning, shopping and STOP.
+
+TEMPEST PLAY CHECK COMPLETE. Errors: 0
+853 successful checks.
 
 PASS: first visit opens interactive training
-PASS: arrival log with photograph
-PASS: player identity TEMPEST: Meridian 6.2.1
-PASS: title and subtitle on first log
-PASS: guide button 117 hit
-PASS: start training from first message
-PASS: solid unread indicator active
-PASS: stable dock glass and indicator during lateral head movement
+PASS: player identity TEMPEST: Meridian 7.3.0
 PASS: must actually aim first
 PASS: mouse look turns toward the beacon and clears previous prompt
 PASS: button press verified
@@ -61,48 +63,24 @@ PASS: pump returned to top
 PASS: full reservoir
 PASS: training completion requires three successful strokes
 PASS: guide button 4 hit
-PASS: guide button 31 hit
-PASS: hints and highlights disabled
-PASS: guide button 31 hit
 PASS: guide button 32 hit
-PASS: effects toggled separately
+PASS: sound control during training
 PASS: guide button 32 hit
-PASS: guide button 30 hit
-PASS: quality cycle 0
-PASS: guide button 30 hit
-PASS: quality cycle 1
-PASS: guide button 30 hit
-PASS: quality cycle 2
-PASS: guide button 30 hit
-PASS: quality cycle 3
-PASS: guide button 18 hit
-PASS: tablet title and subtitle
-PASS: guide button 21 hit
-PASS: missions opens active city
-PASS: guide button 43 hit
-PASS: locked mission keeps attempt
-PASS: guide button 35 hit
-PASS: browse next city without ending an attempt
-PASS: guide button 34 hit
-PASS: guide button 120 hit
-PASS: leaving live attempt needs confirmation
-PASS: guide button 123 hit
-PASS: keep the current mission and return to the city choice
-PASS: guide button 18 hit
-PASS: guide button 122 hit
-PASS: guide button 134 hit
-PASS: guide button 120 hit
-PASS: home city picker protects the live mission
-PASS: guide button 123 hit
-PASS: cancel keeps the preview city and current controls
-PASS: guide button 18 hit
-PASS: guide button 110 hit
-PASS: guide button 169 hit
-PASS: guide button 87 hit
-PASS: guide button 18 hit
-PASS: guide button 169 hit
-PASS: guide button 20 hit
+PASS: guide button 202 hit
+PASS: guide button 201 hit
+PASS: guide button 201 hit
+PASS: guide button 201 hit
+PASS: guide button 200 hit
+PASS: controller lesson preserves the open game
 PASS: guide button 88 hit
+PASS: strong haptics by default, distinct medium strength
+PASS: heavy detent reaches full strength and muted haptics suppress even strong impacts
+PASS: guide button 209 hit
+PASS: comfort menu stores vibration setting 1
+PASS: guide button 209 hit
+PASS: comfort menu stores vibration setting 2
+PASS: guide button 209 hit
+PASS: comfort menu stores vibration setting 0
 PASS: guide button 81 hit
 PASS: guide button 82 hit
 PASS: guide button 83 hit
@@ -114,17 +92,19 @@ PASS: guide button 82 hit
 PASS: guide button 83 hit
 PASS: guide button 85 hit
 PASS: guide button 80 hit
-PASS: reset to assisted teleport
-PASS: guide button 18 hit
+PASS: defaults to smooth movement
 PASS: guide button 169 hit
-PASS: guide button 20 hit
 PASS: help pauses the trial
-PASS: guide button 5 hit
+PASS: guide button 18 hit
 PASS: resume from help
 PASS: guide button 87 hit
 PASS: guide button 74 hit
 PASS: arrived in bay 4
 PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
 PASS: item available 12
 PASS: ray grabbed control 12 in bay 4
 PASS: released control 12
@@ -134,27 +114,467 @@ PASS: released control 13
 PASS: ray grabbed control 14 in bay 4
 PASS: released control 14
 PASS: generator started by key
-PASS: new journal entry is optional and opens on the active goal
-PASS: tablet shows radar target
+PASS: a practice warning separates the successful start from the outage
+PASS: practice outage starts at the cabinet with the lamp, part 12
+PASS: no live replacement or premature restart
+PASS: first outage precedes radar training
+PASS: hit part 18 in 4
+PASS: lamp reveals the cabinet
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: open door still requires isolation
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: isolate before replacing part 12
+PASS: hit part 12 in 4
+PASS: dropping a fuse away from the socket cannot repair the panel
+PASS: item available 12
+PASS: ray grabbed control 12 in bay 4
+PASS: released control 12
+PASS: installed part requires a deliberate restart 12
+PASS: hit part 14 in 4
+PASS: click alone cannot restart the generator
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: key restores power 12
+PASS: completed practice is saved 12
+PASS: practice cannot advance missions
+PASS: commissioning leads to practice at the real radar
+PASS: practice starts one detent before the port
+PASS: radar lesson has one arrow, anchored over the requested sector
+PASS: radar guide shows the turn direction and destination
+PASS: preview a sector without moving the helm 0
+PASS: preview a sector without moving the helm 1
+PASS: preview a sector without moving the helm 2
+PASS: preview a sector without moving the helm 3
+PASS: preview a sector without moving the helm 4
+PASS: preview a sector without moving the helm 5
+PASS: tablet cannot bypass unfinished practice
+PASS: hit part 20 in 5
+PASS: a radar tap cannot complete practice
+PASS: ray grabbed control 20 in bay 5
+PASS: released control 20
+PASS: control 20 at 0.4
+PASS: wrong sector keeps the lesson active
+PASS: ray grabbed control 20 in bay 5
+PASS: released control 20
+PASS: control 20 at 0.8
+PASS: releasing over the port remembers radar training without opening the tablet
+PASS: practice confirms aim without mission credit
+PASS: success prompts the tablet shortcut
+PASS: guide button 4 hit
+PASS: guide button 203 hit
+PASS: replay practice from help without resetting career training
+PASS: ray grabbed control 20 in bay 5
+PASS: released control 20
+PASS: control 20 at 0.8
+PASS: practice replay gives no mission credit
+PASS: guide button 17 hit
+PASS: tablet shortcut opens the RouteChart after radar practice
+PASS: guide button 18 hit
+PASS: guide button 4 hit
+PASS: guide button 204 hit
+PASS: repair menu opens from help
+PASS: guide button 205 hit
+PASS: practice outage starts at the cabinet with the lamp, part 12
+PASS: no live replacement or premature restart
+PASS: hit part 18 in 4
+PASS: lamp reveals the cabinet
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: open door still requires isolation
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: isolate before replacing part 12
+PASS: item available 12
+PASS: ray grabbed control 12 in bay 4
+PASS: released control 12
+PASS: installed part requires a deliberate restart 12
+PASS: hit part 14 in 4
+PASS: click alone cannot restart the generator
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: key restores power 12
+PASS: completed practice is saved 12
+PASS: practice cannot advance missions
+PASS: replayed repair leaves player at the cabinet
+PASS: guide button 4 hit
+PASS: guide button 204 hit
+PASS: repair menu opens from help
+PASS: guide button 206 hit
+PASS: practice outage starts at the cabinet with the lamp, part 16
+PASS: no live replacement or premature restart
+PASS: hit part 18 in 4
+PASS: lamp reveals the cabinet
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: open door still requires isolation
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: isolate before replacing part 16
+PASS: item available 16
+PASS: ray grabbed control 16 in bay 4
+PASS: released control 16
+PASS: installed part requires a deliberate restart 16
+PASS: hit part 14 in 4
+PASS: click alone cannot restart the generator
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: key restores power 16
+PASS: completed practice is saved 16
+PASS: practice cannot advance missions
+PASS: replayed repair leaves player at the cabinet
+PASS: guide button 4 hit
+PASS: guide button 204 hit
+PASS: repair menu opens from help
+PASS: guide button 207 hit
+PASS: practice outage starts at the cabinet with the lamp, part 17
+PASS: no live replacement or premature restart
+PASS: hit part 18 in 4
+PASS: lamp reveals the cabinet
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: open door still requires isolation
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: isolate before replacing part 17
+PASS: item available 17
+PASS: ray grabbed control 17 in bay 4
+PASS: released control 17
+PASS: installed part requires a deliberate restart 17
+PASS: hit part 14 in 4
+PASS: click alone cannot restart the generator
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: key restores power 17
+PASS: completed practice is saved 17
+PASS: practice cannot advance missions
+PASS: replayed repair leaves player at the cabinet
+PASS: guide button 4 hit
+PASS: guide button 204 hit
+PASS: repair menu opens from help
+PASS: guide button 208 hit
+PASS: practice outage starts at the cabinet with the lamp, part 19
+PASS: no live replacement or premature restart
+PASS: hit part 18 in 4
+PASS: lamp reveals the cabinet
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: open door still requires isolation
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: isolate before replacing part 19
+PASS: item available 19
+PASS: ray grabbed control 19 in bay 4
+PASS: released control 19
+PASS: installed part requires a deliberate restart 19
+PASS: hit part 14 in 4
+PASS: click alone cannot restart the generator
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: key restores power 19
+PASS: completed practice is saved 19
+PASS: practice cannot advance missions
+PASS: replayed repair leaves player at the cabinet
+PASS: guide button 4 hit
+PASS: guide button 204 hit
+PASS: guide button 205 hit
+PASS: restart fuse drill before skipping
+PASS: guide button 12 hit
+PASS: skip restores idle power and map without changing progress
+PASS: guide button 130 hit
+PASS: browse city 0
+PASS: guide button 40 hit
+PASS: pick mission 0
+PASS: launch availability 0
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 1
+PASS: launch availability 1
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 2
+PASS: launch availability 2
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 3
+PASS: launch availability 3
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 4
+PASS: launch availability 4
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 131 hit
+PASS: browse city 1
+PASS: guide button 40 hit
+PASS: pick mission 5
+PASS: launch availability 5
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 6
+PASS: launch availability 6
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 7
+PASS: launch availability 7
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 8
+PASS: launch availability 8
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 9
+PASS: launch availability 9
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 132 hit
+PASS: browse city 2
+PASS: guide button 40 hit
+PASS: pick mission 10
+PASS: launch availability 10
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 11
+PASS: launch availability 11
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 12
+PASS: launch availability 12
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 13
+PASS: launch availability 13
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 14
+PASS: launch availability 14
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 133 hit
+PASS: browse city 3
+PASS: guide button 40 hit
+PASS: pick mission 15
+PASS: launch availability 15
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 16
+PASS: launch availability 16
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 17
+PASS: launch availability 17
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 18
+PASS: launch availability 18
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 19
+PASS: launch availability 19
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 134 hit
+PASS: browse city 4
+PASS: guide button 40 hit
+PASS: pick mission 20
+PASS: launch availability 20
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 21
+PASS: launch availability 21
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 22
+PASS: launch availability 22
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 23
+PASS: launch availability 23
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 24
+PASS: launch availability 24
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 135 hit
+PASS: browse city 5
+PASS: guide button 40 hit
+PASS: pick mission 25
+PASS: launch availability 25
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 26
+PASS: launch availability 26
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 27
+PASS: launch availability 27
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 28
+PASS: launch availability 28
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 29
+PASS: launch availability 29
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 136 hit
+PASS: browse city 6
+PASS: guide button 40 hit
+PASS: pick mission 30
+PASS: launch availability 30
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 31
+PASS: launch availability 31
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 32
+PASS: launch availability 32
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 33
+PASS: launch availability 33
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 34
+PASS: launch availability 34
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 137 hit
+PASS: browse city 7
+PASS: guide button 40 hit
+PASS: pick mission 35
+PASS: launch availability 35
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 36
+PASS: launch availability 36
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 37
+PASS: launch availability 37
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 38
+PASS: launch availability 38
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 39
+PASS: launch availability 39
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 138 hit
+PASS: browse city 8
+PASS: guide button 40 hit
+PASS: pick mission 40
+PASS: launch availability 40
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 41
+PASS: launch availability 41
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 42
+PASS: launch availability 42
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 43
+PASS: launch availability 43
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 44
+PASS: launch availability 44
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 139 hit
+PASS: browse city 9
+PASS: guide button 40 hit
+PASS: pick mission 45
+PASS: launch availability 45
+PASS: guide button 126 hit
+PASS: guide button 41 hit
+PASS: pick mission 46
+PASS: launch availability 46
+PASS: guide button 126 hit
+PASS: guide button 42 hit
+PASS: pick mission 47
+PASS: launch availability 47
+PASS: guide button 126 hit
+PASS: guide button 43 hit
+PASS: pick mission 48
+PASS: launch availability 48
+PASS: guide button 126 hit
+PASS: guide button 44 hit
+PASS: pick mission 49
+PASS: launch availability 49
+PASS: guide button 126 hit
+PASS: guide button 122 hit
+PASS: guide button 130 hit
+PASS: guide button 40 hit
+PASS: no preview launches the generator
 PASS: guide button 36 hit
-PASS: next action takes player directly to radar without restarting
-PASS: ray directly selects sector 0
-PASS: ray directly selects sector 1
-PASS: ray directly selects sector 2
-PASS: ray directly selects sector 3
-PASS: ray directly selects sector 4
-PASS: ray directly selects sector 5
+PASS: first mission starts at radar with guidance but no automatic aim
+PASS: untargeted rain cannot water the field
+PASS: rain sent to the wrong sector cannot water the field
+PASS: guide button 17 hit
+PASS: guide button 130 hit
+PASS: guide button 44 hit
+PASS: guide button 36 hit
+PASS: explicit confirmation before switching
+PASS: guide button 123 hit
+PASS: stay on task
+PASS: guide button 17 hit
+PASS: guide button 125 hit
+PASS: guide button 62 hit
+PASS: quick resume preserves the radar task
+PASS: hit part 20 in 5
+PASS: ray grabbed control 20 in bay 5
+PASS: released control 20
+PASS: tap and partial turn cannot confirm the field
 PASS: ray grabbed control 20 in bay 5
 PASS: released control 20
 PASS: control 20 at 0
-PASS: aim at farmland via steering wheel
+PASS: release over the field advances to the climate controls
+PASS: confirmation names the selected field
 PASS: guide button 87 hit
 PASS: guide button 71 hit
 PASS: arrived in bay 1
 PASS: ray grabbed control 3 in bay 1
 PASS: released control 3
 PASS: control 3 at 0.65
-PASS: above freezing
 PASS: ray grabbed control 4 in bay 1
 PASS: released control 4
 PASS: control 4 at 0.77
@@ -169,522 +589,221 @@ PASS: climate staged until discharge
 PASS: guide button 87 hit
 PASS: guide button 72 hit
 PASS: arrived in bay 2
-PASS: select current port on the globe
-PASS: guide button 126 hit
-PASS: globe to story without starting a mission
-PASS: guide button 40 hit
-PASS: resume mission from globe without losing lever settings
-PASS: rotate globe without changing district
 PASS: hit part 21 in 2
+PASS: tap cannot unlatch 21
+PASS: ray grabbed control 21 in bay 2
+PASS: released control 21
+PASS: manual stroke releases latch 21
+PASS: safety button visible and unlit after lifting the cover
 PASS: hit part 22 in 2
 PASS: safety interlock released
+PASS: pressed safety stays visible with check light and 15 mm travel
+PASS: real fault returns the button without removing it
+PASS: live outage points to the service bay
+PASS: guide button 87 hit
+PASS: guide button 74 hit
+PASS: arrived in bay 4
+PASS: hit part 18 in 4
+PASS: hit part 11 in 4
+PASS: tap cannot unlatch 11
+PASS: ray grabbed control 11 in bay 4
+PASS: released control 11
+PASS: manual stroke releases latch 11
+PASS: hit part 15 in 4
+PASS: tap cannot unlatch 15
+PASS: ray grabbed control 15 in bay 4
+PASS: released control 15
+PASS: manual stroke releases latch 15
+PASS: item available 12
+PASS: ray grabbed control 12 in bay 4
+PASS: released control 12
+PASS: ray grabbed control 14 in bay 4
+PASS: released control 14
+PASS: live repair resumes the same aim and recipe
+PASS: guide button 87 hit
+PASS: guide button 72 hit
+PASS: arrived in bay 2
+PASS: hit part 21 in 2
+PASS: tap cannot unlatch 21
+PASS: ray grabbed control 21 in bay 2
+PASS: released control 21
+PASS: manual stroke releases latch 21
+PASS: hit part 22 in 2
+PASS: safety works again after repair
 PASS: ray grabbed control 7 in bay 2
 PASS: released control 7
 PASS: control 7 at 1
 PASS: lever starts formation
 PASS: rain reaches city
 PASS: discharge returns to idle
-PASS: guide button 87 hit
-PASS: guide button 75 hit
-PASS: arrived in bay 5
-PASS: guide button 87 hit
-PASS: guide button 72 hit
-PASS: arrived in bay 2
 PASS: ray grabbed control 23 in bay 2
 PASS: released control 23
-PASS: rain mission scored
-PASS: crop recovery
-PASS: harvest result includes mood and water gain
-PASS: guide button 110 hit
-PASS: event photo from the rendered scene
-PASS: guide button 172 hit
-PASS: read chapters separately
-PASS: guide button 171 hit
-PASS: guide button 117 hit
-PASS: open city directly from a journal entry
-PASS: guide button 18 hit
-PASS: guide button 25 hit
-PASS: guide button 5 hit
-PASS: hit part 28 in 2
-PASS: pick up tablet even after finishing a mission
-PASS: guide button 5 hit
-PASS: globe opens next city after mission results
-PASS: guide button 5 hit
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: first city lookout
-PASS: irrigation drains without flooding the town
-PASS: guide button 3 hit
-PASS: second city lookout
-PASS: guide button 87 hit
-PASS: guide button 70 hit
-PASS: arrived in bay 0
-PASS: traversable service aisle
+PASS: no result teleport or forced tablet
 PASS: guide button 17 hit
+PASS: guide button 130 hit
 PASS: guide button 122 hit
-PASS: guide button 132 hit
-PASS: tablet shows a city without starting it
-PASS: guide button 126 hit
+PASS: guide button 131 hit
+PASS: guide button 41 hit
+PASS: guide button 36 hit
+PASS: second city uses manual radar and a deadline
+PASS: preview a sector without moving the helm 0
+PASS: preview a sector without moving the helm 1
+PASS: preview a sector without moving the helm 2
+PASS: preview a sector without moving the helm 3
+PASS: preview a sector without moving the helm 4
+PASS: preview a sector without moving the helm 5
+PASS: guide button 17 hit
 PASS: guide button 125 hit
-PASS: locked city leads directly to available story chapter
-PASS: guide button 122 hit
-PASS: guide button 132 hit
-PASS: guide button 126 hit
-PASS: guide button 121 hit
-PASS: guide button 190 hit
-PASS: guide button 182 hit
-PASS: guide button 183 hit
-PASS: guide button 122 hit
-PASS: guide button 132 hit
-PASS: guide button 120 hit
-PASS: manage a story-locked city with no automatic request
-PASS: guide button 122 hit
-PASS: guide button 132 hit
-PASS: guide button 120 hit
-PASS: reopening management reuses weather and resources
-PASS: guide button 5 hit
+PASS: tablet freezes the deadline
+PASS: guide button 63 hit
+PASS: opt in to help
+PASS: guide button 62 hit
+PASS: guide button 17 hit
+PASS: guide button 130 hit
+PASS: guide button 44 hit
+PASS: guide button 36 hit
+PASS: guide button 124 hit
+PASS: switch and replay requires a fresh aim
 PASS: guide button 87 hit
-PASS: guide button 71 hit
-PASS: arrived in bay 1
-PASS: free play in metropolis
-PASS: clockwise rim turn raises humidity
-PASS: ray grabbed control 4 in bay 1
-PASS: released control 4
-PASS: control 4 at 0.83
-PASS: ray grabbed control 5 in bay 1
-PASS: released control 5
-PASS: control 5 at 0.89
-PASS: ray grabbed control 6 in bay 1
-PASS: released control 6
-PASS: control 6 at 0.6
-PASS: guide button 87 hit
-PASS: guide button 72 hit
-PASS: arrived in bay 2
-PASS: item available 24
-PASS: ray grabbed control 24 in bay 2
-PASS: released control 24
-PASS: induction lead connected
-PASS: ray grabbed control 8 in bay 2
-PASS: released control 8
-PASS: control 8 at 0.72
-PASS: ray grabbed control 7 in bay 2
-PASS: released control 7
-PASS: control 7 at 1
-PASS: free mode storm
-PASS: free mode heavy storm still floods the town
-PASS: ray grabbed control 8 in bay 2
-PASS: released control 8
-PASS: control 8 at 1
-PASS: guide button 87 hit
-PASS: guide button 71 hit
-PASS: arrived in bay 1
-PASS: ray grabbed control 6 in bay 1
-PASS: released control 6
-PASS: control 6 at 1
-PASS: guide button 87 hit
-PASS: guide button 72 hit
-PASS: arrived in bay 2
-PASS: ray grabbed control 7 in bay 2
-PASS: released control 7
-PASS: control 7 at 1
-PASS: tornado and flood simultaneously
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: blackout does not clear storm
-PASS: guide button 87 hit
-PASS: guide button 74 hit
-PASS: arrived in bay 4
-PASS: hit part 18 in 4
-PASS: hit part 11 in 4
-PASS: hit part 15 in 4
-PASS: item available 12
-PASS: ray grabbed control 12 in bay 4
-PASS: released control 12
-PASS: ray grabbed control 14 in bay 4
-PASS: released control 14
-PASS: isolated fuse replaced and restarted
-PASS: guide button 87 hit
-PASS: guide button 72 hit
-PASS: arrived in bay 2
-PASS: hit part 28 in 2
-PASS: physical tablet
-PASS: guide button 169 hit
-PASS: guide button 23 hit
-PASS: guide button 46 hit
-PASS: purchased dynamo delivered
+PASS: guide button 76 hit
+PASS: arrived in bay 6
+PASS: gradual workshop unlock
+PASS: shop opens with all eight parts and no paid selection
+PASS: distinct physical shelf model 0
+PASS: distinct physical shelf model 1
+PASS: distinct physical shelf model 2
+PASS: distinct physical shelf model 3
+PASS: distinct physical shelf model 4
+PASS: distinct physical shelf model 5
+PASS: distinct physical shelf model 6
+PASS: distinct physical shelf model 7
+PASS: empty counter has no pay light
+PASS: empty counter cannot charge the player
+PASS: mouse takes shelf sample 0
+PASS: display sample moves off its shelf for inspection
+PASS: mouse drag rotates the held sample
+PASS: release over the payment button only docks the preview
+PASS: pay light comes on only for available and affordable stock
+PASS: picked up the part from the counter for a second look
+PASS: mouse takes shelf sample 5
+PASS: choosing another item returns the previous sample
+PASS: viewing a locked item cannot unlock or charge it
+PASS: return control clears the selection and restores the shelf
+PASS: mouse takes shelf sample 2
+PASS: shelf part can be inspected without buying 2
+PASS: mouse takes shelf sample 3
+PASS: shelf part can be inspected without buying 3
+PASS: mouse takes shelf sample 4
+PASS: shelf part can be inspected without buying 4
+PASS: mouse takes shelf sample 6
+PASS: shelf part can be inspected without buying 6
+PASS: mouse takes shelf sample 7
+PASS: shelf part can be inspected without buying 7
+PASS: mouse takes shelf sample 1
+PASS: pause cancels a held sample without a purchase
+PASS: mouse takes shelf sample 7
+PASS: recentring returns the sample without buying
+PASS: mouse takes shelf sample 0
+PASS: separate payment creates exactly one saved delivery
+PASS: paid order exposes the physical delivery instead of the display
 PASS: hit part 25 in 6
+PASS: tap cannot unlatch 25
+PASS: ray grabbed control 25 in bay 6
+PASS: released control 25
+PASS: manual stroke releases latch 25
 PASS: item available 26
 PASS: ray grabbed control 26 in bay 6
 PASS: released control 26
+PASS: unpacked dynamo still needs the cable
 PASS: item available 27
 PASS: ray grabbed control 27 in bay 6
 PASS: released control 27
-PASS: installed upgrade and connected supply
-PASS: guide button 17 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 131 hit
-PASS: guide button 120 hit
-PASS: guide button 5 hit
-PASS: guide button 87 hit
-PASS: guide button 71 hit
-PASS: arrived in bay 1
-PASS: alpine free play
-PASS: ray grabbed control 3 in bay 1
-PASS: released control 3
-PASS: control 3 at 0.12
-PASS: ray grabbed control 4 in bay 1
-PASS: released control 4
-PASS: control 4 at 0.94
-PASS: ray grabbed control 5 in bay 1
-PASS: released control 5
-PASS: control 5 at 0.98
-PASS: ray grabbed control 6 in bay 1
-PASS: released control 6
-PASS: control 6 at 0.7
+PASS: installation grants the purchased upgrade at no further cost
+PASS: shelves reopen after physical installation
+PASS: mouse takes shelf sample 0
+PASS: installed equipment remains viewable but cannot be purchased twice
 PASS: guide button 87 hit
 PASS: guide button 72 hit
 PASS: arrived in bay 2
-PASS: ray grabbed control 7 in bay 2
-PASS: released control 7
-PASS: control 7 at 1
-PASS: snow accumulates in a blizzard
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
 PASS: guide button 17 hit
-PASS: guide button 169 hit
-PASS: guide button 22 hit
-PASS: guide button 39 hit
-PASS: guide button 162 hit
-PASS: guide button 152 hit
-PASS: atlas jump to supercell
-PASS: guide button 18 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 133 hit
-PASS: guide button 120 hit
-PASS: guide button 5 hit
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: guide button 17 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 55 hit
-PASS: guide button 17 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 134 hit
-PASS: guide button 120 hit
-PASS: guide button 5 hit
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: guide button 87 hit
-PASS: guide button 78 hit
-PASS: guide button 17 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 64 hit
-PASS: guide button 95 hit
-PASS: guide button 96 hit
-PASS: guide button 97 hit
-PASS: sandbox weather and resource choices
-PASS: guide button 94 hit
-PASS: crisis launch
-PASS: guide button 17 hit
-PASS: guide button 36 hit
-PASS: resume preserves a live crisis shift
-PASS: guide button 17 hit
-PASS: guide button 63 hit
-PASS: first clue
-PASS: guide button 89 hit
-PASS: guide button 89 hit
-PASS: guidance available on request
-PASS: guide button 17 hit
-PASS: guide button 21 hit
 PASS: guide button 65 hit
+PASS: guide button 22 hit
 PASS: guide button 18 hit
-PASS: guide button 21 hit
-PASS: guide button 5 hit
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 130 hit
-PASS: city card and photo 0
-PASS: guide button 120 hit
-PASS: guide button 124 hit
-PASS: management opens the chosen dashboard 0
-PASS: guide button 5 hit
-PASS: new tower view 0
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 0 / 1
-PASS: city viewpoint 0 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 131 hit
-PASS: city card and photo 1
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 1
-PASS: guide button 5 hit
-PASS: new tower view 1
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 1 / 1
-PASS: city viewpoint 1 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 132 hit
-PASS: city card and photo 2
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 2
-PASS: guide button 5 hit
-PASS: new tower view 2
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 2 / 1
-PASS: city viewpoint 2 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 133 hit
-PASS: city card and photo 3
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 3
-PASS: guide button 5 hit
-PASS: new tower view 3
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 3 / 1
-PASS: city viewpoint 3 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 134 hit
-PASS: city card and photo 4
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 4
-PASS: guide button 5 hit
-PASS: new tower view 4
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 4 / 1
-PASS: city viewpoint 4 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 135 hit
-PASS: city card and photo 5
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 5
-PASS: guide button 5 hit
-PASS: new tower view 5
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 5 / 1
-PASS: city viewpoint 5 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 136 hit
-PASS: city card and photo 6
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 6
-PASS: guide button 5 hit
-PASS: new tower view 6
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 6 / 1
-PASS: city viewpoint 6 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 137 hit
-PASS: city card and photo 7
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 7
-PASS: guide button 5 hit
-PASS: new tower view 7
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 7 / 1
-PASS: city viewpoint 7 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 138 hit
-PASS: city card and photo 8
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 8
-PASS: guide button 5 hit
-PASS: new tower view 8
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 8 / 1
-PASS: city viewpoint 8 / 2
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 139 hit
-PASS: city card and photo 9
-PASS: guide button 120 hit
-PASS: management opens the chosen dashboard 9
-PASS: guide button 5 hit
-PASS: new tower view 9
-PASS: guide button 87 hit
-PASS: guide button 73 hit
-PASS: arrived in bay 3
-PASS: city viewpoint 9 / 1
-PASS: city viewpoint 9 / 2
-PASS: globe points to campaign when visiting a different region
-PASS: preview a different city from the globe
-PASS: guide button 120 hit
-PASS: manage a different city from the globe
-PASS: guide button 21 hit
-PASS: guide button 41 hit
-PASS: start next campaign mission from sandbox
-PASS: guide button 170 hit
-PASS: guide button 180 hit
-PASS: request protects campaign
-PASS: guide button 123 hit
-PASS: guide button 18 hit
-PASS: named objective on home
-PASS: guide button 21 hit
-PASS: guide button 40 hit
-PASS: protect live mission when replaying an older one
-PASS: guide button 123 hit
-PASS: guide button 5 hit
-PASS: guide button 169 hit
-PASS: guide button 24 hit
-PASS: guide button 137 hit
-PASS: a pending rescue still permits city management
-PASS: guide button 120 hit
-PASS: management leaves the rescue undecided
-PASS: guide button 122 hit
-PASS: guide button 137 hit
-PASS: guide button 126 hit
-PASS: story choice leads to the pending rescue decision
-PASS: guide button 112 hit
-PASS: prioritise hospital and reroute story
-PASS: guide button 21 hit
-PASS: mission route follows hospital choice
-PASS: guide button 111 hit
-PASS: public network epilogue
-PASS: live event 23
-PASS: live event 19
-PASS: live event 26
-PASS: live event 27
-PASS: low wellbeing shuts shops and empties the streets
-PASS: same scene restores crowd, grid, water, market and flowers
-PASS: guide button 17 hit
-PASS: home proposes a request determined by the actual weakest stat
-PASS: guide button 170 hit
-PASS: city tab selects water
-PASS: guide button 190 hit
-PASS: select happiness to find actionable advice
-PASS: guide button 191 hit
-PASS: guide button 180 hit
-PASS: one tap accepts the water request and leads to its radar
-PASS: ray grabbed control 20 in bay 5
-PASS: released control 20
-PASS: control 20 at 1
-PASS: guide button 17 hit
-PASS: guide button 36 hit
-PASS: one tap from an accepted request takes the operator to climate controls
-PASS: ray grabbed control 4 in bay 1
-PASS: released control 4
-PASS: control 4 at 0.7
-PASS: ray grabbed control 5 in bay 1
-PASS: released control 5
-PASS: control 5 at 0.6
-PASS: ray grabbed control 6 in bay 1
-PASS: released control 6
-PASS: control 6 at 0.2
-PASS: guide button 87 hit
-PASS: guide button 72 hit
-PASS: arrived in bay 2
-PASS: ray grabbed control 7 in bay 2
-PASS: released control 7
-PASS: control 7 at 1
-PASS: resident request resolved and paid
-PASS: healthy region unlocks a technology
-PASS: guide button 17 hit
-PASS: guide button 110 hit
-PASS: positive impact recorded once a request finishes
-PASS: guide button 170 hit
-PASS: guide button 182 hit
-PASS: guide button 5 hit
-PASS: ray grabbed control 23 in bay 2
-PASS: released control 23
-PASS: destructive weather posts a negative delta
-PASS: guide button 17 hit
-PASS: guide button 110 hit
-PASS: most recent intervention first
-PASS: guide button 115 hit
-PASS: chronological step to preceding entry
-PASS: guide button 116 hit
-PASS: return to latest entry
-PASS: save roundtrip preserves journal, signed diffs and tech
-PASS: bounded chronological journal
-PASS: neutral report handles zero movement
-PASS: guide button 170 hit
-PASS: guide button 190 hit
-PASS: guide button 180 hit
-PASS: honour a selected request even when water is a lower stat
-PASS: guide button 17 hit
-PASS: guide button 122 hit
-PASS: guide button 130 hit
-PASS: guide button 120 hit
-PASS: same-city management preserves an active request
-PASS: guide button 122 hit
-PASS: guide button 135 hit
-PASS: guide button 120 hit
-PASS: changing cities protects the accepted request
-PASS: guide button 123 hit
-PASS: cancelling city change keeps the request
-PASS: guide button 18 hit
-PASS: guide button 141 hit
-PASS: cancel a request without restarting free play
-PASS: guide button 4 hit
-PASS: guide button 6 hit
-PASS: restart returns to empty apparatus
-PASS: guide button 4 hit
-PASS: guide button 11 hit
-PASS: training can be replayed
-PASS: guide button 12 hit
-PASS: skip starts first rain directly
-PASS: short press assists sleeve and valve
-PASS: holding pump cycles through three measured strokes
-PASS: manual mode requires physical turn
+PASS: no wind marker in still air outside a mission
+PASS: wind vane follows the live heading outside guided aiming
+PASS: walking straight into the console stops before the equipment
+PASS: desktop player follows the aisle to the panoramic glass
+PASS: walk back from the window to the console
+PASS: blink path at the window respects the glass, console and lift
+PASS: XR route fixture includes the second city
 PASS: Touch and Touch Plus hand assignment
+PASS: XR trigger lesson
+PASS: XR pull lesson
+PASS: XR wrist twist lesson
+PASS: XR walk practice does not move the rig
+PASS: XR practice turn stays isolated
+PASS: XR map shortcut training
+PASS: XR approach shortcut training
+PASS: finish the eight steps with B
+PASS: leave practice without changing current trial
 PASS: left direct grip with transformed rig
 PASS: left hand docks hose
 PASS: Touch Plus locks sleeve
+PASS: XR stationary grip cannot open a valve
 PASS: Touch Plus wrist turns gate
+PASS: valve ignores stationary tracking noise
+PASS: wrist stays in control while palm drifts against the turn
+PASS: rim grip ignores opposing wrist movement
+PASS: regrip and rotate across the wrist angle seam
 PASS: exclusive pump ownership
 PASS: XR ray stroke with both triggers tracked
 PASS: gloves and wrist instruments
-PASS: XR pointer opens missions
-PASS: tracked fingertip opens missions
+PASS: XR pointer previews the second city
+PASS: tracked fingertip opens the same mission list
+PASS: globe label clears the connected coil at all heights, eye 0
 PASS: tracked tablet pickup 0
 PASS: tablet follows hand 0
-PASS: other hand opens held city status 0
-PASS: held tablet opens the city card 0
-PASS: manage a city while still holding the tablet 0
+PASS: other hand opens the Porto mission list 0
+PASS: held tablet previews mission five without starting it 0
+PASS: locked city allows previews only 0
+PASS: selecting a timed mission leaves the clock stopped 0
 PASS: return to charging stand 0
+PASS: globe label clears the connected coil at all heights, eye 1
 PASS: tracked tablet pickup 1
 PASS: tablet follows hand 1
-PASS: other hand opens held city status 1
-PASS: held tablet opens the city card 1
-PASS: manage a city while still holding the tablet 1
+PASS: other hand opens the Porto mission list 1
+PASS: held tablet previews mission five without starting it 1
+PASS: locked city allows previews only 1
+PASS: selecting a timed mission leaves the clock stopped 1
 PASS: return to charging stand 1
-PASS: near-hand globe selection
-PASS: XR globe to city management
+PASS: idle station cannot launch weather
+PASS: returning VR operator can practise with a real mission save
+PASS: stationary grip cannot confirm the helm
+PASS: on-target grip shows the release instruction and still awaits release
+PASS: tracking loss cancels the turn and ignores the still-held grip
+PASS: rear helm works with tracked palm
+PASS: Touch Plus completes radar training without altering the route
+PASS: Porto manual aim with assistance and no deadline
+PASS: stationary grip cannot confirm the helm
+PASS: on-target grip shows the release instruction and still awaits release
+PASS: tracking loss cancels the turn and ignores the still-held grip
+PASS: rear helm works with tracked palm
+PASS: grip and release alone never move a lever
+PASS: physical lever follows the controller halfway
+PASS: glove remains in front of curved handle at mid-stroke
+PASS: small hand tremor cannot change lever position
+PASS: short release stroke cannot start weather
+PASS: physical lever stroke activates weather
+PASS: no false release sound just below detent
+PASS: ready cue precedes actual release
+PASS: lost tracking cancels stroke and waits for grip release
+PASS: one valid stroke produces exactly one release sound
+PASS: near-hand globe opens mission list
+PASS: globe preserves the active weather
+PASS: second city requires manual radar targeting
+PASS: stationary grip cannot confirm the helm
+PASS: on-target grip shows the release instruction and still awaits release
+PASS: tracking loss cancels the turn and ignores the still-held grip
 PASS: rear helm works with tracked palm
 PASS: direct palm sector 0
 PASS: direct palm sector 1
@@ -692,6 +811,33 @@ PASS: direct palm sector 2
 PASS: direct palm sector 3
 PASS: direct palm sector 4
 PASS: direct palm sector 5
+PASS: XR service starts in darkness
+PASS: torch follows the controller that picked it up
+PASS: XR breaker needs a downward stroke
+PASS: XR breaker isolated
+PASS: XR replacement enters the fuse socket
+PASS: XR key restores power
+PASS: left Touch grip takes a locked sample for inspection
+PASS: held 3D sample follows controller translation and wrist roll
+PASS: other hand cannot buy a held sample
+PASS: XR checkout rejects a locked module
+PASS: right Touch Plus grip selects another model
+PASS: tracking loss returns the held model and ignores a still-held grip
+PASS: seated player can take an out-of-reach part using the trigger ray
+PASS: insufficient funds cannot place an XR order
+PASS: simulated Touch controllers enabled for payment
+PASS: payment starts with a full impulse in the purchasing hand
+PASS: only the hand pressing buy receives the second payment impulse
+PASS: payment motor pauses between the two pulses
+PASS: receipt sends the distinct second payment impulse
+PASS: loss of focus cancels the queued payment tap on Touch
+PASS: muting vibration disables both payment impulses
+PASS: holding checkout trigger charges once for the docked sample
+PASS: left stick walks in town and preserves tracking space
+PASS: return to the tower without opening the tablet
+PASS: VR stick follows the aisle to the window and stops at the glass
+PASS: VR stick can exit the window aisle
+PASS: continuous VR walk from the tower through the workshop door
 PASS: teleport arc hits unobstructed floor
 PASS: release submits teleport
 PASS: cannot teleport into machinery
@@ -699,90 +845,32 @@ PASS: cannot land inside sliding door
 PASS: second teleport arc
 PASS: back cancels teleport
 PASS: direct reach station placement
-
-TEMPEST PLAY CHECK COMPLETE. Errors: 0
-
-Capture 38-arrival.png
-Capture 39-look.png
-Capture 110-dock.png
-Capture 111-dock.png
-Capture 40-beacon.png
-Capture 41-water.png
-Capture 42-tank.png
-Capture 42-manual.png
-Capture 80-home.png
-Capture 63-missions.png
-Capture 132-confirm.png
-Capture 81-archive.png
-Capture 115-tools.png
-Capture 72-map.png
-Capture 73-comfort.png
-Capture 51-generator.png
-Capture 52-service.png
-Capture 112-task.png
-Capture 53-radar.png
-Capture 43-climate.png
-Capture 44-release.png
-Capture 130-globe.png
-Capture 71-burst.png
-Capture 45-rain.png
-Capture 64-irrigation.png
-Capture 46-success.png
-Capture 118-events.png
-Capture 119-trends.png
-Capture 47-town.png
-Capture 48-hall.png
-Capture 82-regions.png
-Capture 131-tablet.png
-Capture 113-locked.png
-Capture 83-city.png
-Capture 116-mood.png
-Capture 117-tech.png
-Capture 49-free-storm.png
-Capture 54-vortex.png
-Capture 65-disaster.png
-Capture 55-alarm.png
-Capture 66-repair.png
-Capture 56-store.png
-Capture 57-lift.png
-Capture 58-crate.png
-Capture 50-free-snow.png
-Capture 67-blizzard.png
-Capture 59-atlas.png
-Capture 85-index.png
-Capture 60-solis.png
-Capture 61-night.png
-Capture 62-borov.png
-Capture 74-promenade.png
-Capture 75-modes.png
-Capture 76-response.png
-Capture 77-awards.png
-Capture 84-jobs.png
-Capture 90-region.png
-Capture 91-region.png
-Capture 92-region.png
-Capture 93-region.png
-Capture 94-region.png
-Capture 95-region.png
-Capture 96-region.png
-Capture 97-region.png
-Capture 98-region.png
-Capture 99-region.png
-Capture 114-festival.png
-Capture 86-desk.png
-Capture 87-choice.png
-Capture 88-epilogue.png
-Capture 108-phenomenon.png
-Capture 106-phenomenon.png
-Capture 107-phenomenon.png
-Capture 101-phenomenon.png
-Capture 120-quiet.png
-Capture 121-thriving.png
-Capture 122-appeal.png
-Capture 123-needs.png
-Capture 129-goal.png
-Capture 124-local.png
-Capture 125-serving.png
-Capture 126-receipt.png
-Capture 127-award.png
-Capture 128-loss.png
+PASS: safe approach depth for part 0
+PASS: safe approach depth for part 1
+PASS: safe approach depth for part 2
+PASS: safe approach depth for part 3
+PASS: safe approach depth for part 4
+PASS: safe approach depth for part 5
+PASS: safe approach depth for part 6
+PASS: safe approach depth for part 7
+PASS: safe approach depth for part 8
+PASS: safe approach depth for part 10
+PASS: safe approach depth for part 11
+PASS: safe approach depth for part 12
+PASS: safe approach depth for part 13
+PASS: safe approach depth for part 14
+PASS: safe approach depth for part 15
+PASS: safe approach depth for part 16
+PASS: safe approach depth for part 17
+PASS: safe approach depth for part 18
+PASS: safe approach depth for part 19
+PASS: safe approach depth for part 20
+PASS: safe approach depth for part 21
+PASS: safe approach depth for part 22
+PASS: safe approach depth for part 23
+PASS: safe approach depth for part 24
+PASS: safe approach depth for part 25
+PASS: safe approach depth for part 26
+PASS: safe approach depth for part 27
+PASS: safe approach depth for part 28
+PASS: VR practice leads directly to water commissioning

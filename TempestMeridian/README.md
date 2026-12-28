@@ -2,9 +2,9 @@
 
 ## Poslední meteorologická stanice
 
-Verze 6.2.1 pro Meta Quest a macOS
+Verze 7.3.0 pro Meta Quest 2, Meta Quest 3 a macOS
 
-Píše se rok 2087. Po výpadku světové sítě zůstala v provozu jediná věž. Obnov její napájení, sleduj zprávy obyvatel a poskládej příběh techničky Emy. Každý zásah mění stav krajiny a může ovlivnit i další region po větru.
+Vyber město, přečti si krátkou prosbu a namíchej počasí. V každém z deseti měst můžeš pět misí plnit v libovolném pořadí. Další město se otevře po splnění všech pěti různých misí. Stačí i jedna hvězda za každou.
 
 ## Který soubor otevřít
 
@@ -14,125 +14,92 @@ Píše se rok 2087. Po výpadku světové sítě zůstala v provozu jediná vě�
 
 ## První minuty ve VR
 
-Při výchozím nastavení otevře **X** přesun po stanici. **A** tě přenese k potřebnému stanovišti. Před strojem namiř na ovladač a stiskni A, pokud ho chceš mít na dosah. Při dalším stisku se můžeš vrátit na odstup. **B nebo Y** přivolá tablet. Tlačítko **Menu** na levém ovladači otevře nastavení. Pokyny jsou psané. Zvuk tvoří stroje, města a počasí.
+Při prvním výcviku v brýlích uvidíš oba ovladače. Pokud jsi výcvik dříve absolvoval nebo přeskočil, hra si to pamatuje. Žlutě se označí právě používané tlačítko. Vyzkoušej spoušť, tah dolů, otočení zápěstím, chůzi, otáčení a zkratky. Během cvičení postava stojí na místě a čas mise neběží. Výcvik můžeš přeskočit nebo si ho znovu pustit přes **Menu → Výcvik ovladačů**. Na Macu slouží stejná obrazovka jako obrázkový návod.
 
-Levá páčka slouží k teleportaci. Vychyl ji dopředu, zamiř na volnou podlahu a po zobrazení zeleného kruhu pusť páčku. Přitažením páčky zpět výběr zrušíš. Oranžový oblouk označuje nedostupné místo. Pravou páčkou se otáčíš po krocích. V nabídce **Pohodlí a VR** změníš výšku, prohodíš strany pohybu, upravíš krok otáčení nebo přepneš na plynulou chůzi.
+V nové hře nejprve zapoj hadici, zajisti objímku, otevři ventil a třikrát stlač pumpu. U rozvaděče zvedni madlo, vlož pojistku, připoj kabel a otoč klíčkem. Zprovoznění se uloží. Pokud už stanice v předchozí verzi fungovala, rovnou si vyzkoušíš opravu.
 
-Stačí přiložit ruku k předmětu nebo na něj namířit paprsek. Stiskni spoušť či úchop. Při výchozí asistenci se předmět u cíle přichytí. Ventily a klíček reagují také na krátký stisk. Podržením pumpy zvládneš více zdvihů. Ruční režim zachovává přesné zasouvání, otáčení a jednotlivé zdvihy.
+**Cvičný výpadek** tě provede výměnou pojistky. Zapni svítilnu vpravo, zvedni madlo rozvaděče a stáhni červený vypínač. Žlutou pojistku zleva přesuň do označeného místa a pusť. Pak otoč klíčkem doprava. Tím se obnoví napájení.
 
-## Jak vybrat město
+Při výpadku během mise se řiď displejem rozvaděče. U vybité baterie použij zelený díl, při přehřátí modré chladivo a u vadného modulu fialový díl. Po opravě výpusť znovu odjisti. Mimo misi si každou poruchu můžeš vyzkoušet přes **Menu → Trénink oprav**.
 
-Přivolej tablet přes **B nebo Y** (na Macu **T**). Nahoře klepni na **Vybrat město** a na mapě zvol město. Stejnou nabídku otevřeš přímo klepnutím na ostrov na glóbusu. Číslo v procentech ukazuje celkový stav města. Šipkami můžeš procházet náhledy, aniž bys ukončil rozehranou hru.
+**Radar určuje, kam pošleš počasí.** Při výcviku ukazuje tyrkysová šipka na **5 Přístav**. Žlutý kruh značí právě zvolené místo. Když fouká a radar tě nenavádí k cíli, na obvodu fronty uvidíš směr větru. Uchop volant vpravo, otoč jím z festivalu o jednu polohu doprava a při výzvě **Pusť volant** uvolni úchop. Místo na mapě si můžeš prohlédnout, samotné klepnutí ho nezaměří. Po potvrzení otevři mapu misí tlačítkem **B nebo Y**.
 
-- **Příběhové mise** otevřou úkoly vybraného města nebo čekající příběhové rozhodnutí. Zlatě je označený další úkol.
-- **Spravovat město** otevře pět ukazatelů a volnou hru bez časového limitu. Můžeš přijmout přání obyvatel, nebo tablet zavřít a rovnou ovládat počasí. Spravovat můžeš všech deset měst, i když ještě nemáš odemčené jejich mise.
+Trénink je bez času a bodů. Můžeš jej přeskočit. Když nemáš rozehranou misi, znovu ho spustíš přes **Menu → Trénink radaru**.
 
-Při odchodu z mise, výcviku nebo směny tě hra požádá o potvrzení. Splněné mise zůstanou uložené. Stejné potvrzení chrání rozpracované přání při změně města. Když znovu otevřeš správu stejného města, nastavení přístrojů a přijaté přání zůstanou zachované.
+Ve výchozím nastavení otevře **X** mapu stanice. **A** tě přenese k potřebnému stanovišti. Před strojem namiř na ovladač a stiskni A, pokud ho chceš mít na dosah. Při dalším stisku se můžeš vrátit na odstup. **B nebo Y** přivolá tablet. Tlačítko **Menu** na levém ovladači otevře nastavení. Pokyny jsou psané. Zvuk tvoří stroje, města a počasí.
 
-## Tablet, glóbus a monitor
+**Levou páčkou chodíš** ve směru pohledu. Pravá páčka otáčí po krocích. K oknu projdeš zprava kolem glóbu. Sleduj tyrkysové čáry na podlaze. Mezi místnostmi projdi automatickými dveřmi. Do ulic se dostaneš výtahem vlevo ve věži. Ve městě se můžeš projít mezi domy a po mostech. Tlačítko **A** tě vrátí do věže. Budovy a břehy omezují pohyb, jedoucí vozidla slouží jako kulisa.
 
-Tablet ve stojanu vpravo vedle výpusti vezmi úchopem. Zblízka drž úchop, druhou rukou se dotkni tlačítka virtuálním ukazováčkem. Prst před dalším dotykem oddal. Můžeš také použít paprsek a spoušť. Po uvolnění úchopu se zařízení vrátí do stojanu a displej zhasne. Z dálky stačí tablet přivolat nebo vybrat paprskem a pak zvolit **Zavřít**. Zelené tlačítko na boku otevře domovskou obrazovku, oranžové displej uspí. Oranžová kontrolka svítí při novém zápisu, rozhodnutí nebo výsledku.
+**Vibrace** jsou ve výchozím nastavení silné. Přes **Menu → Pohodlí a VR → Vibrace** přepínej mezi silným, středním a vypnutým režimem. Hra si volbu pamatuje. Zasunutí dílu a dorazy ovladačů ucítíš výrazněji než lehký kontakt. Úspěšnou platbu potvrdí dva impulzy v ruce, kterou jsi stiskl tlačítko.
 
-**Když nevíš, co dál, otevři tablet a použij velké tyrkysové tlačítko.** Na kartě vidíš název mise, cíl a jeden další krok. Tlačítko tě přesune ke správnému stanovišti, otevře nabídku potřebného modulu nebo tě vrátí do hry. Nastavení páček zůstane zachované.
+V nabídce **Pohodlí a VR** změníš výšku, prohodíš strany pohybu, upravíš krok otáčení a můžeš zvolit teleport po podlaze stanice. V režimu teleportu vychyl páčku vpřed, namiř na volnou podlahu a po zobrazení zeleného kruhu ji pusť. Přitažením zpět výběr zrušíš. Pro procházku městem použij **Plynulou chůzi**.
 
-- **Úkol** ukazuje jedno místo, požadované počasí a další krok.
-- **Mise** nabízejí čtyři úkoly pro každé město. Zlatě je označený další úkol v příběhu. Město změníš šipkami nebo na mapě regionů.
-- **Město** ukazuje pět hodnot. Klepni na libovolnou z nich a přečti si, jak ji zlepšit. Zelená čísla ukazují, co přibylo, oranžová úbytek. Během změny počasí vidíš průběžný dopad, po jejím ukončení výsledek posledního zásahu.
-- **Deník → Zásahy** uchovává až 36 posledních událostí od nejnovější. Změny ukazatelů jsou v procentních bodech. Listuj přes **Starší** a **Novější**. Snímky kreslí kamera uvnitř hry a ukládají se jen na zařízení. Přes **Příběh** se dostaneš k sedmi kapitolám. Tvoje rozhodnutí se zapisují mezi události.
-- **Další** otevře přesun, mapu regionů, atlas, továrnu, technologie a manuál.
+**Drž boční úchop nebo spoušť a pohni rukou.** Páky sledují výšku ruky. Vezmi ventil za okraj a otoč jím nebo otoč zápěstím u středu. Můžeš také namířit paprsek a při držení táhnout. Po celou dobu úchopu zůstává způsob otáčení stejný. Pokud chceš přejít z otáčení zápěstím na otáčení po obvodu, pusť ventil a přehmátni. Pumpu stlačuj po jednotlivých zdvizích. Součástky přesuň do modrého kruhu a pusť. V **Pohodlí a VR** si můžeš upravit přesnost zasouvání. Ta nemění chování pák ani ventilů.
 
-Po výcviku můžeš glóbem nad stojanem otáčet tahem ruky nebo paprsku. Přibližuj páčkou při míření na glóbus. Glóbus se natočí k další misi. Zlatá šipka ukazuje další úkol, zelená fajfka dokončený region a silueta budov město, které můžeš spravovat už před odemčením jeho misí. Namiř na ostrov a na štítku pod glóbem se ukáže město. Klepnutím na ostrov si vybereš mezi příběhem a správou města. Zvolením **Pokračovat** se vrátíš k rozdělanému úkolu. Na monitoru vlevo uvidíš zadání, odpočet, průběh, možnou odměnu a pravidelně obnovovaný snímek oblasti. Displej hodinek na levém zápěstí se rozsvítí, když se na něj podíváš.
+## Mise na tabletu
+
+- **B nebo Y** přivolá tablet. Můžeš také vytáhnout tablet ze stojanu vpravo u výpusti. Jednou rukou drž úchop, druhou se dotkni tlačítka. Před dalším dotykem prst oddal. Funguje i paprsek a spoušť.
+- Klepni na město na mapě nebo na ostrov na glóbusu. V náhledu zamčeného města si můžeš přečíst úkoly. Vyber jeden řádek a stiskni **Spustit misi**. Prohlížení mapy pozastaví čas i počasí.
+- **Od první mise** zaměřuješ místo volantem. Cíl potvrď puštěním volantu. Počasí mimo cíl se do úkolu nepočítá. V **Porto Lumě** začínáš vždy jednu polohu od cíle, máš nápovědu a neomezený čas. U časovaných misí uvidíš hodiny už před spuštěním. Celkem jich je 17.
+- Pokyn na displeji se mění podle aktuálního kroku. Když potřebuješ pomoc, otevři **Aktuální mise → Zapnout nápovědu**. Na hodinkách uvidíš zbývající čas nebo postup. První město má nápovědu zapnutou rovnou.
+- Po dokončení zůstaneš na místě. Výsledek uvidíš u přístrojů a hvězdy najdeš u dané mise. Hvězdy odrážejí škody a spotřebu. První úspěch vyplatí vypsanou odměnu, opakování třetinu. Nejlepší výsledek se uchová.
+- Atlas objevených jevů je v **Nastavení → Atlas počasí**. Pro novou misi znovu otevři mapu. Při změně rozpracované mise hra nejprve vyžádá potvrzení.
 
 ## Rychlá zkouška na Macu
 
-Na Macu s Apple Silicon otevři `Builds/TEMPEST Meridian.app`. Hra je v češtině. Na začátku nové kariéry otevři první zápis v deníku a zvol **Spustit výcvik**. Kdykoliv se k němu vrátíš přes **? → Zopakovat úvod**. Do volné hry se dostaneš přes **T → Vybrat město → město → Spravovat město**. Glóbem otáčej tahem levého tlačítka myši a přibližuj kolečkem. Klávesnice a myš slouží k testování.
-
-## První směna
-
-1. **Rozhlédni se.** Drž pravé tlačítko myši a pohybem doprava a trochu nahoru dostaň žluté OK do středu obrazu. Pak na něj klikni levým tlačítkem. V brýlích stačí otočit hlavu a stisknout spoušť.
-2. **1 Voda.** Přetáhni hadici do modrého kruhu a pusť ji. Otoč objímku doprava, otevři červený ventil a třikrát stlač rukojeť pumpy. Mezi zdvihy ji nech vrátit nahoru.
-3. **5 Proud.** Otevři rozvaděč. Ze zásobníku vlevo postupně přetáhni pojistku a kabel do vyznačených míst. Klíčkem otoč doprava.
-4. **6 Radar.** Namiř přímo na pole v modelu města a stiskni spoušť, případně volantem vyber **1 Pole**. Na modelu sleduj polohu fronty. Dalším otočením přesuneš právě spuštěné počasí. V původní oblasti může déšť, vítr nebo sněžení ještě chvíli pokračovat.
-5. **2 Klima.** Zvedni teplotu nad nulu. U modrého kola nastav vlhkost kolem 75 %. Řetězem stáhni mraky na přibližně 75 %. Pro první misi se drž nízkých stupňů větru.
-6. **3 Věž.** Odklop žlutý kryt, stiskni bezpečnostní tlačítko a stáhni velkou střední páku. Sleduj úrodu. Když je pole zavlažené, stáhni levou červenou páku **STOP**. Vytrvalý nebo příliš prudký déšť působí škody. Déšť na náměstí pokazí festival.
-
-Žlutý kruh označuje, za co vzít. Modrý ukazuje, kam díl vložit. Pokud součástku pustíš mimo cíl, vrátí se na místo. Na konci mise uvidíš skóre, odměnu a dopad na město.
+1. Na novém profilu drž pravé tlačítko myši, namiř střed pohledu na žluté **OK** a klikni levým. Klávesou **1** přejdi k vodě a klávesou **5** k rozvaděči. Díly táhni levým tlačítkem.
+2. Při cvičném výpadku klikni na svítilnu. Madlo táhni nahoru a červený vypínač dolů. Přetáhni pojistku na místo a otoč klíčkem.
+3. U radaru drž levé tlačítko na středu volantu a táhni doprava z **4 Festival** na **5 Přístav**. Pusť tlačítko.
+4. Přes **T** zvol **Porto Luma → Záchrana úrody → Spustit misi**. Otoč volantem doleva z **2 Turbíny** na **1 Pole** a pusť ho.
+5. V klimatické laboratoři (**2**) nastav kladnou teplotu, vlhkost a mraky kolem 75 % a slabý vítr.
+6. Ve věži (**3**) zvedni žlutý kryt a stiskni tlačítko pod ním. Jakmile se rozsvítí zelená fajfka, stáhni hlavní páku dolů. Při 90 % závlahy stáhni červenou páku STOP. Další misi vyber přes **T**.
 
 ## Ovládání
 
 | Akce | Mac | Quest |
 |---|---|---|
-| Uchopit nebo stisknout | Levé tlačítko myši | Úchop nebo spoušť, zblízka i paprskem |
+| Uchopit a táhnout | Drž levé tlačítko a táhni | Drž boční úchop nebo spoušť a pohni rukou |
 | Otočit kolem | Táhni po obvodu nebo do strany | Krouživý tah nebo otočení zápěstí zblízka |
-| Pohyb po továrně | W A S D | Vychyl levou páčku vpřed a zvol místo |
+| Chůze po stanici a městě | W A S D | Levá páčka |
+| Prohlédnout díl z police | Drž levé tlačítko a táhni do stran nebo nahoru a dolů | Vezmi díl úchopem nebo paprskem a otoč zápěstím |
+| Obchod v dílně | 7 | Projdi doprava do klimatické laboratoře a otoč se k nákladnímu výtahu |
 | Rozhlížení | Drž pravé tlačítko a hýbej myší | Hlava, pravá páčka otáčí po 30° |
 | Další stanoviště nebo bližší pohled | Mezerník | A |
 | Mapa stanice | M nebo přímé zkratky 1 až 7 | X |
 | Tři výhledy ve městě | Opakovaně 4 | Mapa nebo výtah vlevo ve věži |
-| Nápověda pro misi | F | Tablet → Rada |
+| Nápověda pro misi | F | Aktuální mise → Zapnout nápovědu |
+| Nácvik poruch mimo misi | H → Trénink oprav | Menu → Trénink oprav |
+| Trénink radaru mimo misi | H → Trénink radaru | Menu → Trénink radaru |
+| Výcvik ovladačů | H → Výcvik ovladačů | Menu → Výcvik ovladačů |
 | Tablet s misemi | T nebo tablet ve věži | B nebo Y, případně uchop tablet ve věži |
-| Pauza a manuál | Esc, H nebo otazník | Menu nebo Tablet → Další → Manuál a nastavení |
+| Pauza a manuál | Esc, H nebo otazník | Menu nebo Tablet → Nastavení |
 
-Otevřený tablet pozastaví misi. V **Manuálu** můžeš měnit úroveň detailů, zvuky a nápovědu včetně zvýrazňování. Úvodní cvičení ukazuje pokyny vždy. Hodinky na levé rukavici ukazují zbývající čas a procenta splnění. Ve volné hře ukazují místní čas.
+## Obchod a montáž
 
-## Jak pomoci městu
+1. Z věže projdi pravými dveřmi označenými **Klima / Obchod**. Obchod najdeš naproti ovladačům klimatu v dílně. Přesuneš se sem i přes **X → Obchod**. Přesun je zdarma.
+2. Na dvou policích najdeš osm dílů. K potřebnému dílu tě navede žluté světlo. Podrž úchop u dílu nebo na něj namiř paprsek a drž spoušť. Otoč zápěstím a prohlédni si díl ze všech stran. Vzít můžeš i zamčený díl.
+3. Pusť díl. Sám se položí na stojánek vpravo. Uvidíš, co vylepšuje a kolik stojí nebo kde se odemkne. Znovu ho můžeš zvednout, vrátit tlačítkem **Vrátit** nebo vzít jiný díl.
+4. Teprve samostatným stiskem **Koupit** zaplatíš. Police zajedou a výtah přiveze bednu. Zvedni víko, zasuň modul do volného místa vpravo a připoj kabel. Po montáži se police vrátí. Nákup a instalace se ukládají do kariéry.
 
-Na tabletu vyber **Město**. Tablet nejdřív nabídne přání podle nejslabšího ukazatele. Klepnutím na jinou hodnotu pod 70 % můžeš vybrat, čemu chceš pomoct. Tlačítkem **Pomoci** zahájíš úkol ve volné hře. Pokud by to ukončilo rozehranou misi, hra si vyžádá potvrzení. Ve volné hře můžeš experimentovat i bez přijetí přání. Rozpracované přání zrušíš přes **Úkol → Zrušit přání**. Nastavení stroje se tím nezmění.
-
-1. Na radaru vyber místo s tyrkysovou šipkou. K příslušnému přístroji se dostaneš přes **Úkol**.
-2. Namíchej počasí, stáhni páku a udrž správné podmínky, dokud se ukazatel nenaplní.
-3. Po splnění stáhni **STOP** a otevři **Deník → Zásahy**. Při prvním splnění každého typu přání v daném městě získáš 80 kreditů. Opakovaná pomoc dál zlepšuje stav města.
-
-| Potřeba | Co pomůže | Co uvidíš |
-|---|---|---|
-| Spokojenost | Úspěšné mise bez velkých škod, ve volné hře klidné slunce | Lidé se vracejí do ulic |
-| Voda | Mírný déšť bez záplav | Stoupá hladina v nádrži |
-| Energie | Vítr pro turbíny a slunce | Rozsvítí se okna a pouliční světla |
-| Ekonomika | Úspěšné mise, úroda, ve volné hře stín bez deště | Znovu se otevřou obchody a tržiště |
-| Příroda | Mrholení, mírný déšť | Stromy houstnou a při dostatku vody vykvetou záhony |
-
-**Město → Technologie** ukazuje odměny za obnovu. Dosáhni průměru alespoň 70 % a udrž všechny ukazatele na 40 % nebo výš. Stav se vyhodnotí během aktivního počasí po pěti sekundách, při splnění přání nebo po vítězné misi. Každé město se započítá jednou. Za 1, 3, 6 a 10 různých prosperujících měst postupně získáš lepší sběr dešťovky, účinnější turbíny, ochranné hráze a rychlejší opravy. Vylepšení platí automaticky pro celou síť.
+Na Macu stiskni **7**. Levým tlačítkem vezmi díl, tažením ho otáčej a puštěním odlož. Pak klikni na **Koupit** nebo **Vrátit**.
 
 ## Počasí a poruchy
 
 - Změny teploty, vlhkosti, oblačnosti, rychlosti větru a náboje se projeví po stažení střední páky. Volant mění směr přímo za provozu.
 - Pro sníh ochlaď vzduch pod nulu a přidej vlhkost i mraky. Přidej vítr pro vánici. Po alespoň dvou sekundách deště zkus do 35 sekund spustit slunečné počasí.
-- Ve volné hře máš zapůjčený generátor blesků a vírový rotor. Nastav déšť, vysoký stupeň větru a ve věži propoj žlutou koncovku s druhou cívkou. Zvedni náboj a spusť počasí. Zkus spojit bouřku, tornádo a povodeň. Silná bouřka může přetížit generátor.
-- **Při výpadku** přejdi k proudu, vezmi svítilnu vpravo, otevři rozvaděč a vypni přívod. Přetáhni náhradní díl na vyznačené místo a otoč klíčkem. Bouřka může během opravy dál řádit. V běžném provozu klíček zapíná a vypíná dobíjení. Otevřený rozvaděč umožňuje vyměnit baterii nebo přidat chladivo.
-- Vodu doplníš pumpou. Vylepšené čerpadlo to zvládne samo při otevřeném ventilu. V aplikaci **Továrna** si za kredity objednej modul. V **Dílně** u nákladního výtahu (7) otevři bednu, zasuň díl a zapoj kabel.
-- **Atlas** má 30 jevů. Za první objev každého z nich získáš 60 kreditů. Ve volné hře jsou v nabídce **Mapa regionů** ovladače denní doby a ročního období.
+- U elektrických jevů namontuj generátor blesků a ve věži zapoj kabel mezi cívkami. Tornádo vyžaduje i vírový rotor. Dlouhá bouřka může přetížit generátor.
+- Vodu doplníš pumpou. Otočením klíčku spustíš dobíjení. Při výpadku rozsviť svítilnu, otevři rozvaděč a stáhni vypínač. Vyměň označený díl a znovu otoč klíčkem.
 
-## Tři herní režimy
+## Uložení hry
 
-**Kampaň** začíná vedeným výcvikem. Od druhé mise dostaneš především popis situace. Pokud chceš poradit, zvol na hlavní kartě **Rada**. První rada vysvětlí požadovaný jev, druhá nabídne kombinaci parametrů a třetí zapne zvýraznění potřebných ovladačů. Za samostatné řešení získáš až 120 bodů navíc. Mezi misemi se továrna proměňuje až do páté úrovně. Přehled misí, hvězd a objevů najdeš přes **Mise → Úspěchy**.
-
-**Volná hra** se spustí přes **Spravovat město** po výběru města na tabletu nebo na glóbusu. V nabídce **Mapa regionů → Krizová směna** dole můžeš nastavit neomezené zdroje, vypnout poruchy nebo zapnout přirozené počasí. Tyto volby platí jen ve volné hře.
-
-**Krizová směna** startuje přes **Mapa regionů → Krizová směna**. Vyber město a spusť směnu. Hrozba je na radaru označená červeným kruhem. Zvol zasaženou oblast a nejméně pět sekund udržuj správné počasí. Na zásah máš omezený čas. Při vypršení limitu ztrácíš jeden ze tří životů. Během přestávek doplň zásoby a dávej pozor na pojistku. Zastavení stroje neodstraní přirozenou hrozbu.
-
-## Postup
-
-Kampaň má sedm kapitol a čtyřicet misí po čtyřech v každém z deseti regionů. Dvě rozhodnutí vedou ke čtyřem možným zakončením. Rozhodnutí se ukládají do aktuální kariéry. Čas se krátí podle obtížnosti. Při zadání „pozoruj ve městě“ se přesuň do ulic a udržuj požadované počasí. Dokončené mise si můžeš zopakovat. Volná hra a příběh sdílejí objevy, kredity a namontovaná vylepšení. Hra lokálně ukládá postup mezi misemi, objednávku i rekordy. Po zavření nebo změně režimu začne rozpracovaný pokus znovu.
-
-Živá krajina si pamatuje poškození domů, opravy, stav porostů, led i stavební práce. Déšť doplňuje místní nádrž, ale ubírá vodu sousední oblasti. Vítr roztáčí turbíny a posiluje síť. Pravidelný příjem přichází po 90 sekundách provozu. Přispívají oblasti se zásahy a dobrou kondicí. Dlouhodobé změny se ukládají i ve volné hře. Peníze nepřibývají při vypnuté hře.
-
-| Region | Co stojí za pozornost |
-|---|---|
-| Porto Luma | Přístav, tramvaj a pole u kanálu |
-| Bílý štít | Sjezdovka, lanovky a ledové halo |
-| Nova City | Nadzemní metro a noční bouře |
-| Solis | Ostrovní pláže, hurikán a dvojitá duha |
-| Borov | Pila, jezero a noční meteorický roj |
-| Green Valley | Farma, sklizeň a kroupy |
-| Aridia | Solární panely, oáza a písečné bouře |
-| Iron District | Hutě, nákladní vlaky a kulové blesky |
-| Polaris | Polární stanice, ledovce a polární záře |
-| Vulkan | Lávová pole a sopečný popel |
+Přechod z předchozích verzí řady 7 zachová hvězdy, mise, vybavení i kredity. Výcvik oprav a radaru se nabídne jednou. Hra si pamatuje i přeskočení jednotlivých lekcí. Při prvním přechodu ze série 6 začíná nová sada úkolů na 0/50. Nastavení, zprovoznění, kredity, objevy a vybavení včetně rozpracované dodávky se přenesou. Starý profil zůstane zachovaný. Dokončené mise se uloží. Pokud hru zavřeš během pokusu, příště danou misi spustíš od začátku.
 
 ## Quest a Unity
 
-Projekt používá Unity 6000.7.1f1 a scénu `Assets/Scenes/TempestMeridian.unity`. Pro sestavení použij **TEMPEST: Meridian → Build Mac preview** nebo **TEMPEST: Meridian → Build Quest APK**. Interní identifikátor aplikace zůstává stejný kvůli aktualizacím a uložené kariéře. APK je lokální testovací sestavení pro Android ARM64, Vulkan a OpenXR s profily Touch a Touch Plus. Instaluje se jako aktualizace předchozí verze stejné aplikace. Kariéra má samostatný klíč a při prvním spuštění převezme kompatibilní postup z předchozí verze.
+Projekt používá Unity 6000.7.1f1 a scénu `Assets/Scenes/TempestMeridian.unity`. Pro sestavení použij **TEMPEST: Meridian → Build Mac preview** nebo **TEMPEST: Meridian → Build Quest APK**. Interní identifikátor aplikace zůstává stejný kvůli aktualizacím a uložené kariéře. APK je lokální testovací sestavení pro Android ARM64, Vulkan a OpenXR s profily Touch a Touch Plus. Instaluje se jako aktualizace předchozí verze stejné aplikace. 
 
-K Macu připoj jeden Quest s povoleným vývojářským režimem a laděním USB, v brýlích povol připojení a otevři `Instalovat-Quest.command`. Příkaz `./Instalovat-Quest.command --check` jen ověří připojení. V manuálu zkontroluj signál obou ovladačů, na každém vyzkoušej úchop i spoušť. Pak zkus hadici, objímku, pumpu, tablet, volant a pojistku. Zkontroluj čitelnost hodinek, vibrace, pohodlí při přesunu a výkon v bouřce i při povodni.
+K Macu připoj jeden Quest s povoleným vývojářským režimem a laděním USB, v brýlích povol připojení a otevři `Instalovat-Quest.command`. Příkaz `./Instalovat-Quest.command --check` jen ověří připojení. Pusť si výcvik ovladačů a zkontroluj na obou rukou signál, úchop i spoušť. Pak zkus hadici, objímku, pumpu, tablet, volant a pojistku. Zkontroluj čitelnost hodinek, vibrace, pohodlí při přesunu a výkon v bouřce i při povodni.
 
-Editor před sestavením ověřuje kampaň a krizovou směnu pomocí testů `AtlasChecks` a `ShiftChecks`. Testy `MeridianChecks` a `PhenomenaChecks` ověřují také větvení, regiony, příjmy, migraci a nové jevy. Testy `CivicChecks` ověřují přání, vyplacení odměn a technologie. Příkaz `./Verification/check-player.sh` vytvoří izolovanou kopii pro test vstupů a snímky na Macu. Syntetická zařízení v testu neověřují sledování rukou, ergonomii ani skutečnou snímkovou frekvenci v brýlích. Hra předává pokyny jedním krátkým řádkem.
+Před sestavením proběhnou testy všech 50 misí, ukládání, vybavení, poruch a počasí. Zdrojem zadání je soubor `Assets/Tempest/Core/MissionCatalog.cs`. Rozhraní je v `Assets/Tempest/Plant/RouteMap.cs` a podklad ilustrací v `Verification/RouteChart.svg`.
+
+Příkaz `./Verification/check-player.sh` sestaví izolovanou kopii pro zkoušku ovládání a snímky z Macu. Simulované vstupy Touch a Touch Plus ani kroky simulace při 72 a 90 Hz neměří skutečnou snímkovou frekvenci, sledování rukou a pohodlí v brýlích.

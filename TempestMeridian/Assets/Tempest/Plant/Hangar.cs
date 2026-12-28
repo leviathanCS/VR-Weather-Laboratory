@@ -249,7 +249,7 @@ namespace Tempest
                 Mark(f,p+X*.010f+Z*(.101f*k)-Y*.581f,p+X*.010f+Z*(.101f*k)+Y*.581f,X,.0024f,0x17425A,true);
             for(int k=-5;k<=5;k++)
                 Mark(f,p+X*.010f+Y*(.105f*k)-Z*.962f,p+X*.010f+Y*(.105f*k)+Z*.962f,X,.0024f,0x17425A,true);
-            string[] names={"1  TECHNIKA","3  VĚŽ","2  KLIMA","5  ROZVADĚČ","6  RADAR","7  DÍLNA","4  MĚSTO"};
+            string[] names={"1  TECHNIKA","3  VĚŽ","2  KLIMA","5  ROZVADĚČ","6  RADAR","7  OBCHOD","4  MĚSTO"};
             for(int i=0;i<7;i++)
             {
                 int col=i==6?0:i%3-1;
@@ -804,6 +804,14 @@ namespace Tempest
             Digits(f,3,V(0,.014f,-4.75f),X,Z,.59f,Mint);
             for(int k=0;k<3;k++)
                 Chevron(f,V(0,.016f,-3.66f+k*.48f),Z,X,.45f,Mint);
+            // Mark the gap between the globe and the wall with the tower colour.
+            for(int s=-1;s<=1;s+=2)
+            {
+                float x=2.55f+s*.43f;
+                Mark(f,V(x,.012f,-2.31f),V(x,.012f,-.08f),Y,.058f,Joint);
+                Mark(f,V(x,.014f,-2.31f),V(x,.014f,-.08f),Y,.026f,Mint,true);
+                Chevron(f,V(2.55f,.015f,-1.92f+s*.153f),Z,X,.28f,Mint);
+            }
         }
 
         static void Ceiling(Forge f,float half,int tint)
@@ -946,7 +954,7 @@ namespace Tempest
                 f.Box(board,V(.099f,.668f,3.617f),Joint);
                 f.Box(board+Y*.29f,V(.113f,.048f,3.55f),accent,true);
                 Digits(f,number,board+normal*.055f-right*1.17f,right,Y,.422f,accent);
-                f.Label(entry?(side<0?"TECHNIKA":"KLIMA"):"VĚŽ",board+normal*.062f+right*.376f-Y*.014f,entry&&side<0?.294f:.347f,White,
+                f.Label(entry?(side<0?"TECHNIKA":"KLIMA  /  OBCHOD"):"VĚŽ",board+normal*.062f+right*.376f-Y*.014f,entry?(side<0?.294f:.203f):.347f,White,
                     Quaternion.LookRotation(-normal,Y));
                 var plate=V(0,1.439f,-.044f)+normal*.123f;
                 f.Box(plate,V(.068f,2.851f,2.237f),Panel);
@@ -1056,7 +1064,7 @@ namespace Tempest
             }
             f.Box(V(0,3.20f,-5.846f),V(2.731f,.437f,.157f),Gun);
             f.Box(V(0,3.034f,-5.739f),V(1.64f,.038f,.077f),White,true);
-            f.Label(side<0?"ROZVADĚČ":"DÍLNA",V(0,3.247f,-5.757f),.218f,White,Quaternion.AngleAxis(180,Y));
+            f.Label(side<0?"ROZVADĚČ":"OBCHOD",V(0,3.247f,-5.757f),.218f,White,Quaternion.AngleAxis(180,Y));
             for(int s=-1;s<=1;s+=2)
                 for(int k=0;k<3;k++)
                     Mark(f,V(s*(.819f+.178f*k),3.14f,-5.76f),V(s*(.895f+.178f*k),3.344f,-5.76f),Z,.087f,Amber);

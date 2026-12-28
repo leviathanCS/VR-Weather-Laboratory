@@ -115,6 +115,7 @@ namespace Tempest
 
         void Block(int c, Vector3 p, Vector3 h, Vector3 v, Vector3 f)
         {
+            GroundObject(p,h,v,f);
             Rect(c, p+f, h, v); Rect(c, p-f, v, h);
             Rect(c, p+h, v, f); Rect(c, p-h, f, v);
             Rect(c, p+v, f, h); Rect(c, p-v, h, f);
@@ -134,6 +135,13 @@ namespace Tempest
 
         void Spire(int c, Vector3 p, float r0, float r1, float height, int n = 8, bool lid = true)
         {
+            float level=Ground+StreetHeight(p.z);
+            if(!temporaryScenery && p.z>1.6f && p.z<22.4f && p.y<level+1.33f && p.y+height>level+.28f &&
+               (height>.19f||r0>.177f))
+            {
+                float radius=Mathf.Max(r0,r1)+BodyRadius;
+                Footprint(p,radius,radius,Solid,true);
+            }
             Vector3 t = p + Y*height, a = Z;
             for (int i = 1; i <= n; ++i)
             {

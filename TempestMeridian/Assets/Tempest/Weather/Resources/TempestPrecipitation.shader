@@ -19,6 +19,7 @@ Shader "Tempest/Precipitation"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             #include "TempestField.hlsl"
+            float3 _TempestEye;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Motion;
@@ -51,6 +52,20 @@ Shader "Tempest/Precipitation"
                 float flake = input.variation.r;
                 float budget = lerp(.5, 1, _Amounts.z * .5);
                 output.shape = half3(input.corner, flake);
+                // One stereo-stable plane per streak. Each eye still projects it
+                // independently, including while looking straight up or down.
+                float3 observer = _WorldSpaceCameraPos;
+                #if defined(USING_STEREO_MATRICES)
+                    observer = _TempestEye;
+                #endif
+                // Skip the other particle population and all field fetches when
+                // the last of the rain is only running down the tower glass.
+                if ((flake < .3 && _Amounts.x < .002) || (flake > .7 && _Amounts.y < .002))
+                {
+                    output.positionCS = float4(-2,-2,0,1);
+                    output.color = half4(0,0,0,0);
+                    return output;
+                }
                 if (flake > .3 && flake < .7)
                 {
                     // Beads stay on the physical window plane, never the camera.
@@ -61,7 +76,7 @@ Shader "Tempest/Precipitation"
                     float x = 6.7 * input.seed.x - 3.35 + .009 * sin(18 * fall);
                     float y = .68 + 2.75 * input.seed.y - slide * (.23 + .95 * input.seed.z);
                     float amount = max(WeatherAt(float2(x, 1.3)).r, _Amounts.w * .34);
-                    float visible = saturate((amount - input.variation.g) * 18) * step(_WorldSpaceCameraPos.z, 1.29);
+                    float visible = saturate((amount - input.variation.g) * 18) * (1-smoothstep(1.02,1.29,observer.z));
                     visible *= smoothstep(.67, .82, y) * (1 - smoothstep(3.21, 3.35, y));
                     visible *= smoothstep(.01, .17, fall) * (1 - smoothstep(.84, 1, fall));
                     float width = (.009 + .016 * input.variation.b)*(1-.31*dew);
@@ -96,15 +111,18 @@ Shader "Tempest/Precipitation"
                 float strength = saturate((density - input.variation.g) * 18.0);
                 p.x += sin(_Motion.x * 2.3 + input.seed.z * 31.0) * .21 * flake;
                 p.z += cos(_Motion.x * 1.63 + input.seed.x * 14.0) * .17 * flake;
-                float3 eye = _WorldSpaceCameraPos - p;
+                float3 eye = observer - p;
                 // Keep both inspection points, controllers and the operator's face clear.
-                float fade = smoothstep(.85, 1.55, length(eye));
-                fade *= saturate((p.y - _Motion.w) * 8.0) * saturate(8.28 - p.y);
                 float distanceToEye=length(eye);
+                float fade = smoothstep(.9, 1.68, distanceToEye);
+                fade *= saturate((p.y - _Motion.w) * 8.0) * saturate(8.28 - p.y);
                 float radius = lerp(.0067, .033, flake) * size * (1.27 - .27 * budget);
                 radius *= 1 + .83*smoothstep(8.0,22.0,distanceToEye);
                 fade *= smoothstep(1.70, 2.04, p.z) * (1 - smoothstep(21.3, 21.95, p.z));
-                float3 right = normalize(float3(eye.z, 0, -eye.x) + float3(.0001, 0, 0));
+                // Fade the wrapped strip, preventing edge-to-edge pops over town.
+                fade *= saturate((13-abs(p.x))*1.6);
+                float3 right = float3(eye.z, 0, -eye.x);
+                right *= rsqrt(max(.000001,dot(right,right)));
                 radius=lerp(radius*(1-.38*drizzle),.031*size,hail);
                 float3 up = lerp(float3(-.08 * breeze * _TempestWind.z, .139, -.08 * breeze * _TempestWind.w), float3(0, radius/size, 0), max(hail,flake));
                 up*=1-.67*drizzle;
@@ -114,6 +132,7 @@ Shader "Tempest/Precipitation"
                 output.positionCS = TransformObjectToHClip(p);
                 output.color = lerp(half4(.57h, .85h, 1, .79h), half4(.93h, .98h, 1, .96h), flake);
                 output.color=lerp(output.color,half4(.795h,.924h,1,.97h),hail);
+                output.color.rgb*=lerp(half3(.43h,.58h,.76h),half3(1,1,1),_TempestDay.x);
                 output.color.rgb+=_TempestBurst.w*.21h;
                 output.color.a *= fade * strength;
                 return output;
@@ -142,7 +161,7 @@ Shader "Tempest/Precipitation"
                 {
                     half radial=dot(b,b);
                     c.a *= 1-smoothstep(.33h,.96h,radial);
-                    if(_TempestDay.w>1.5)
+                    if(_TempestDay.w>.5)
                     {
                         half3 bands=abs(half3(b.x,b.x*.5h+b.y*.866h,b.x*.5h-b.y*.866h));
                         c.a*=1-.56h*smoothstep(.056h,.18h,min(bands.x,min(bands.y,bands.z)));
@@ -150,7 +169,8 @@ Shader "Tempest/Precipitation"
                 }
                 else
                 {
-                    c.a*=(1-.72h*abs(b.x))*saturate((1.1h-b.y)*.87h);
+                    half profile=saturate(1-b.x*b.x);
+                    c.a*=profile*saturate((1.04h-b.y)*.77h)*(1-smoothstep(.72h,1.0h,-b.y));
                     c.rgb+=.31h*smoothstep(.52h,.95h,-b.y);
                 }
                 return c;

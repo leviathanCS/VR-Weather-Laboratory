@@ -65,7 +65,7 @@ namespace Tempest.Editor
             var config=OpenXRSettings.GetSettingsForBuildTargetGroup(Group);
             config.renderMode=OpenXRSettings.RenderMode.SinglePassInstanced;
             config.latencyOptimization=OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
-            PlayerSettings.Android.bundleVersionCode=10;
+            PlayerSettings.Android.bundleVersionCode=16;
             var quest=config.GetFeature<MetaQuestFeature>();
             quest.enabled=true;
             quest.ForceRemoveInternetPermission=true;
@@ -129,9 +129,8 @@ namespace Tempest.Editor
         public static void Build()
         {
             Configure();
-            ForecastChecks.Run();
             AtlasChecks.Run();
-            ShiftChecks.Run(); MeridianChecks.Run(); PhenomenaChecks.Run(); CivicChecks.Run();
+            MeridianChecks.Run(); ForecastChecks.Run(); PhenomenaChecks.Run(); RouteSimulationChecks.Run();
             EditorUserBuildSettings.buildAppBundle=false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
             BuildPlayer(BuildTarget.Android,"Builds/"+GameTitle.FileName+".apk");
@@ -143,7 +142,7 @@ namespace Tempest.Editor
             PlayerSettings.productName=GameTitle.Name;
             PlayerSettings.bundleVersion=GameTitle.Version;
             AtlasChecks.Run();
-            ShiftChecks.Run(); MeridianChecks.Run(); PhenomenaChecks.Run(); CivicChecks.Run();
+            MeridianChecks.Run(); ForecastChecks.Run(); PhenomenaChecks.Run(); RouteSimulationChecks.Run();
             // Keep the preview compact by omitting unused framework implementation code.
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone,ManagedStrippingLevel.High);
             string app="Builds/"+GameTitle.FileName+".app";

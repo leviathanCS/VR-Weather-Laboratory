@@ -42,7 +42,7 @@ namespace Tempest
             age += dt;
             slide.localPosition = V(Heat, 1.02f + .62f * temp, -.16f);
             level.localScale = V(1, .02f + .62f * (1 - temp), 1);
-            wheel.localRotation = Quaternion.AngleAxis(-360 * humidity, Z);
+            wheel.localRotation = Quaternion.AngleAxis(-120 * humidity, Z);
             waterLine.localScale = V(1, .016f + .74f * humidity, 1);
 
             pull.localPosition = V(Mist, 1.7f - .62f * cloud, -.24f);

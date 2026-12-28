@@ -22,9 +22,8 @@ namespace Tempest
         readonly Transform[] screenSlats=new Transform[12];
         Text globeText,globeStatus;
         int globeLabel=-1,globeRegion=-1,grabbedPin=-1,globeLastFrame;
-        int globeJob=-1,globeFocus=-1,hoveredPin=-1;
+        int globeProgress=-1,globeFocus=-1,hoveredPin=-1;
         float hoverUntil;
-        bool choicePins;
         float planetYaw,planetTilt,zoomLevel=1,zoomTarget=1,rotationStart,tiltStart;
         float shutterAge=4,gearDistance;
         bool handGrab,draggingWorld;
@@ -45,8 +44,7 @@ namespace Tempest
             else f.Quad(a,d,c,b,color,lit);
         }
 
-        // At map scale the ten districts are archipelagos. Their bearings are the same
-        // longitude / latitude pairs used for the tablet map and journey selection.
+        // Each archipelago shares its city index with the route on the tablet.
         void Ocean(Forge globe)
         {
             const int cols=48,rows=24;
@@ -104,17 +102,14 @@ namespace Tempest
                 GlobeFace(f,V(i,.57f,.275f),V(i+1,.57f,.275f),V(i+1,.13f,.277f),V(i,.13f,.277f),
                     i%3==0?Inlands[index]:Relief[index],true);
             }
-            // The management skyline is available on every island, even with no
-            // unlocked story jobs. Reuse the globe mesh to avoid extra renderers.
+            // The lock is part of the static island mesh. An unlocked city's
+            // raised badge covers it without adding ten more renderers.
             var rotation=Quaternion.LookRotation(-d,Vector3.up);
-            f.Rod(d*.267f,d*.283f,.030f,0x0B2132,true,20);
-            f.Ring(d*.282f,d,.027f,.002f,ClearedMint,true,20);
-            for(int col=-1;col<=1;col++)
-            {
-                float height=col==0?.029f:col<0?.016f:.021f;
-                f.Box(d*.285f+east*(col*.011f)+north*(height*.5f-.012f),
-                    new Vector3(.008f,height,.004f),ClearedMint,true,rotation);
-            }
+            var pin=d*.282f;
+            f.Rod(d*.267f,pin,.030f,0x0B2132,true,20);
+            f.Ring(pin,d,.027f,.002f,0x7697A8,true,20);
+            f.Ring(pin+d*.001f+north*.005f,d,.009f,.0022f,0xBED1DD,true,16);
+            f.Box(pin+d*.003f-north*.006f,new Vector3(.026f,.018f,.004f),0xBED1DD,true,rotation);
 
             var clear=f.Part("Completed",d*PinDepth);
             clearedPins[index]=clear.Root;
@@ -173,8 +168,10 @@ namespace Tempest
             // Stationary nameplate faces the operator. Its whole face sits in front
             // of the bearing, with clearance above the separate tablet cradle.
             var toward=Quaternion.AngleAxis(35.8f,Y)*-Z;
-            g.Rod(-Y*.466f,-Y*.466f+toward*.176f,.024f,0x425969,false,12);
-            var label=g.Part("Globe index",toward*.181f-Y*.480f);
+            // Allow for the coil and eye separation at the default tower position.
+            var index=toward*.181f-Y*.522f+Vector3.right*.022f;
+            g.Rod(-Y*.466f,index,.024f,0x425969,false,12);
+            var label=g.Part("Globe index",index);
             label.Root.localRotation=Quaternion.Euler(6,35.8f,0);
             label.Box(Vector3.zero,new Vector3(.480f,.139f,.036f),0x405D69);
             label.Box(-Z*.022f,new Vector3(.464f,.123f,.015f),0x061924,true);
@@ -333,7 +330,8 @@ namespace Tempest
             if(xr)
             {
                 Vector2 stick=h.Device?.TryGetChildControl<Vector2Control>("thumbstick")?.ReadValue()??Vector2.zero;
-                if(Mathf.Abs(stick.y)>.19f)
+                bool walkingStick=career.Smooth&&((h==hands[0])!=career.LeftHand);
+                if(!walkingStick&&Mathf.Abs(stick.y)>.19f)
                 {
                     zoomTarget+=stick.y*Time.unscaledDeltaTime*.62f;
                     if(turning==h)draggingWorld=true;
@@ -392,12 +390,11 @@ namespace Tempest
             return true;
         }
 
-        bool ChoiceIsland(int i)=>career.ChoiceDue&&(career.Rescue==0?i==6||i==7:i==9);
-
-        void SetGlobeCourse(int job)
+        void SetGlobeCourse(int completed)
         {
             globeTrial=trial;globeRegion=level;
-            globeJob=job;globeFocus=job/4;choicePins=career.ChoiceDue;
+            globeProgress=completed;
+            globeFocus=trial.Guided?level:Mathf.Clamp(StoryCity,0,globePins.Length-1);
             turning=null;pointing[0]=pointing[1]=-23;
             globeLabel=hoveredPin=-1;
             planetYaw=Coords[globeFocus].x;
@@ -406,16 +403,14 @@ namespace Tempest
             var n=globePins[globeFocus];
             globeMark.localPosition=n*PinDepth;
             globeMark.localRotation=Quaternion.LookRotation(-n,Vector3.up);
-            // Count actual wins. The two rescue paths can visit region 8 before 7.
             for(int i=0;i<globePins.Length;i++)
             {
-                int cleared=0;
-                for(int j=0;j<4;j++)if(career.Stars[4*i+j]>0)cleared++;
+                int cleared=CompletedIn(i);
                 globeDone[i]=cleared;
-                clearedPins[i].gameObject.SetActive(cleared==4&&!ChoiceIsland(i));
-                openPins[i].gameObject.SetActive(i!=globeFocus&&cleared<4&&(cleared>0||ChoiceIsland(i)));
+                clearedPins[i].gameObject.SetActive(cleared==Career.PerCity);
+                openPins[i].gameObject.SetActive(i!=globeFocus && cleared<Career.PerCity && Playable(i*Career.PerCity));
             }
-            globeMark.gameObject.SetActive(globeDone[globeFocus]!=4||ChoiceIsland(globeFocus));
+            globeMark.gameObject.SetActive(globeDone[globeFocus]<Career.PerCity);
         }
 
         void ShowGlobePlace(int i)
@@ -423,13 +418,10 @@ namespace Tempest
             if(globeLabel==i)return;
             globeLabel=i;
             globeText.text=Forecast.Cities[i];
-            int color;
-            string status;
-            if(ChoiceIsland(i)){color=i==globeFocus?NextGold:OpenBlue;status="Rozhodnutí";}
-            else if(globeDone[i]==4){color=ClearedMint;status="Splněno 4/4";}
-            else if(i==globeFocus){color=NextGold;status="Mise "+(globeJob+1).ToString("00");}
-            else if(globeDone[i]>0){color=OpenBlue;status="Splněno "+globeDone[i]+"/4";}
-            else {color=ClearedMint;status="Správa města";}
+            bool complete=globeDone[i]==Career.PerCity;
+            bool available=Playable(i*Career.PerCity);
+            int color=complete?ClearedMint:!available?0xBED1DD:i==globeFocus?NextGold:OpenBlue;
+            string status=!available?"Zamčeno":complete?"Splněno 5/5":"Mise  "+globeDone[i]+" / 5";
             globeStatus.color=new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,255);
             globeStatus.text=status;
         }
@@ -437,13 +429,14 @@ namespace Tempest
         void GlobeTick(float dt)
         {
             MoveScreens(dt);
-            if(globeBase.gameObject.activeSelf!=(training==0))globeBase.gameObject.SetActive(training==0);
-            bool available=training==0 && !paused && spot==2 && transition<=0;
+            bool ready=training==0 && career.Started;
+            if(globeBase.gameObject.activeSelf!=ready)globeBase.gameObject.SetActive(ready);
+            bool available=ready && !paused && spot==2 && transition<=0;
             if(!available || turning!=null&&(!turning.Active || globeLastFrame!=Time.frameCount))turning=null;
-            if(training!=0)return;
-            int job=career.NextStory;
-            if(globeTrial!=trial || globeRegion!=level || globeJob!=job || choicePins!=career.ChoiceDue)
-                SetGlobeCourse(job);
+            if(!ready)return;
+            int progress=career.Unlocked;
+            if(globeTrial!=trial || globeRegion!=level || globeProgress!=progress)
+                SetGlobeCourse(progress);
             zoomLevel=Mathf.MoveTowards(zoomLevel,zoomTarget,dt*.81f);
             planet.localScale=Vector3.one*zoomLevel;
             planet.localRotation=ForwardFace*Quaternion.AngleAxis(planetTilt,Vector3.right)*Quaternion.AngleAxis(planetYaw,Vector3.up);

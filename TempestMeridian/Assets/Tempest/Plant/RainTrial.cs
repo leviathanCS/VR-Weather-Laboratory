@@ -8,8 +8,8 @@ namespace Tempest
     {
         public const int Hose=0, Gate=1, Pump=2, Heat=3, Moisture=4, Mist=5, Blower=6, Release=7, Charge=8, Socket=9;
         public const int Collar=10,Door=11,Cartridge=12,Lead=13,Ignition=14,Cut=15,Cell=16,Cool=17,Lamp=18,Spare=19,
-            Wheel=20,Cover=21,Safety=22,StopBar=23,Jumper=24,Crate=25,Unit=26,Wire=27,Pad=28;
-        public static readonly int[] Zone={0,0,0,1,1,1,1,2,2,0,0,4,4,4,4,4,4,4,4,4,5,2,2,2,2,6,6,6,2};
+            Wheel=20,Cover=21,Safety=22,StopBar=23,Jumper=24,Crate=25,Unit=26,Wire=27,Pad=28,Market=29;
+        public static readonly int[] Zone={0,0,0,1,1,1,1,2,2,0,0,4,4,4,4,4,4,4,4,4,5,2,2,2,2,6,6,6,2,6};
         public static bool Back(int zone)=>zone>=4;
         public static Vector3 Face(int zone)=>Back(zone)?Vector3.back:Vector3.forward;
         public static readonly float[] Centre={-7,7,0,0,-7,0,7};
@@ -26,20 +26,25 @@ namespace Tempest
         bool pumpDown,tripped;
         public RainTrial(bool free=false,int level=0,Career book=null,int job=0)
         {
-            Job=Mathf.Clamp(job,0,39);Free=free;Book=book??new Career();
-            Sim=new Forecast(new Workshop{discoveries=Book.Found},level,true){Water=0,Dryness=Job==0||Job==16?.96f:.2f};
+            Job=Mathf.Clamp(job,0,Forecast.Orders.Length-1);Free=free;Book=book??new Career();
+            if(!Free)level=Job/Career.PerCity;
+            Sim=new Forecast(new Workshop{discoveries=Book.Found},level,true){Water=0,Dryness=!Free&&Job==0?.96f:.2f};
             Sim.Cue=cue=>Sound?.Invoke(cue);
             Sim.Message=msg=>Alert?.Invoke(msg);
-            Sim.Fused=Sim.Wired=Sim.Started=free || Book.Started || Job>0;
-            if(free || Job>0 || Book.Started && Upgrade(1))
+            Sim.Fused=Sim.Wired=Sim.Started=Book.Started;
+            if(Book.Started)
             {
                 Strokes=3;Connected=true;Valve=Lock=1;Nozzle=Port;
-                Value[0]=.66f;Sim.Dryness=Job==16?.96f:.2f;
+                Value[0]=.66f;
             }
-            if(free){Armed=true;Uncovered=true;TargetSet=true;}
-            Sky.Hour=free?15:Job==0?10:7+(Job*7)%14;
+            Sky.Hour=Free?15:Task.Hour;
             Sky.Season=level==1||level==8?3.1f:level==3||level==6||level==9?1.15f:level==4?2.45f:.32f;
-            Sky.Target=free?3:GoalSite==0?3:0;Sky.Center=Front.Sites[Sky.Target];Sky.Steering=Sky.Target*.2f;
+            // The first city starts one detent from the goal. The operator
+            // still has to turn and release the wheel on every attempt.
+            TargetSet=false;
+            Sky.Target=Free?3:Job<Career.PerCity?(GoalSite==0?1:GoalSite-1):GoalSite==0?3:0;
+            Sky.Center=Front.Sites[Sky.Target];Sky.Steering=Sky.Target*.2f;
+            PrepareWeather();
             Refit();if(Connected)Sim.Water=Sim.Capacity; Sim.Energy=Sim.ChargeMax;
             if(Book.Order>=0)Delivery=1;
         }
@@ -65,8 +70,8 @@ namespace Tempest
             }
         }
         public Vector3 Point(int id)=>Origin(Zone[id])+Rotate(Zone[id],Local(id));
-        public float Setting(int id)=>id==Wheel?Sky.Steering:id==Collar?Lock:id==Ignition?Key:id==StopBar?Trip:id==Gate?Valve:id==Pump?Stroke:id==Release?Lever:id==Charge?Value[4]:id>=Heat && id<=Blower?Value[id-Heat]:0;
-        public static float Range(int id)=>id switch {StopBar=>-.36f,Pump=>-.47f,Heat=>.62f,Mist=>-.62f,Blower=>.56f,Release=>-.50f,Charge=>.35f,_=>1};
+        public float Setting(int id)=>Latch(id)?GripTravel(id):id==Wheel?Sky.Steering:id==Collar?Lock:id==Ignition?Key:id==StopBar?Trip:id==Gate?Valve:id==Pump?Stroke:id==Release?Lever:id==Charge?Value[4]:id>=Heat && id<=Blower?Value[id-Heat]:0;
+        public static float Range(int id)=>id switch {Door=>.44f,Cover=>.21f,Cut=>-.086f,Crate=>.39f,StopBar=>-.36f,Pump=>-.47f,Heat=>.62f,Mist=>-.62f,Blower=>.56f,Release=>-.50f,Charge=>.35f,_=>1};
         public void SetDials()
         {
             for(int i=0;i<5;i++)Sim.Set(i,Mathf.RoundToInt(Value[i]*100));
@@ -81,6 +86,8 @@ namespace Tempest
         }
         public bool Allowed(int id)
         {
+            if(RepairLesson)return id>=Door&&id<=Spare&&id==Repair&&Enabled(id);
+            if((Over||Free) && (id==Release||id==Safety||id==Cover||id==StopBar))return false;
             if(id==Hose)return !Connected;
             if(id>=Collar)return Enabled(id);
             if(id==Gate)return Connected&&Lock>=.8f;
@@ -93,7 +100,12 @@ namespace Tempest
         {
             if(!Allowed(id))return;
             float v=Mathf.Clamp01(amount);
-            if(id==Wheel)Sky.Aim(v);
+            if(Latch(id))pulls[id]=v;
+            else if(id==Wheel)
+            {
+                BeginSteering();
+                Sky.Aim(v);
+            }
             else if(id==Collar)Lock=v;
             else if(id==Ignition)Key=v;
             else if(id==StopBar)Trip=v;
@@ -115,16 +127,29 @@ namespace Tempest
                 SetDials();
             }
         }
+        // Sound, the short release cue and the mechanical latch share a single detent.
+        public bool ReadyToRelease(int id)=>id switch
+        {
+            Gate=>Valve>=.8f, Collar=>Lock>=.72f, Ignition=>Key>.59f,
+            Release=>Lever>=.67f, StopBar=>Trip>=.55f, Pump=>Stroke>=.72f,
+            _=>Latch(id)&&pulls[id]>=.64f
+        };
         public void Drop(int id)
         {
-            if(id==Gate && Valve>=.8f)Valve=1;
-            if(id==Collar){ Lock=Lock>=.72f?1:0; Sound?.Invoke("lock"); }
-            if(id==Ignition){ if(Key>.59f)Startup();Key=0; }
-            if(id==Wheel){ Sky.Aim(Sky.Target*.2f);TargetSet=true;Sound?.Invoke("aim"); }
-            if(id==StopBar){ if(Trip>=.55f)Shutdown();Trip=0; }
-            if(id!=Release||Lever<.67f)return;
+            if(Latch(id))
+            {
+                if(ReadyToRelease(id))Press(id);
+                pulls[id]=0;
+                return;
+            }
+            if(id==Gate && ReadyToRelease(id))Valve=1;
+            if(id==Collar){ Lock=ReadyToRelease(id)?1:0; if(Lock>0) Sound?.Invoke("lock"); }
+            if(id==Ignition){ if(ReadyToRelease(id))Startup(); Key=0; }
+            if(id==Wheel){ReleaseWheel();return;}
+            if(id==StopBar){ if(ReadyToRelease(id))Shutdown();Trip=0; }
+            if(id!=Release||!Allowed(id)||!ReadyToRelease(id))return;
             if(!Armed){ Alert?.Invoke("Odklop kryt a odjisti výpusť");Sound?.Invoke("error");return; }
-            if(Sim.Activate()) { tripped=true;burstAge=0; }
+            if(Sim.Activate()) { tripped=true;burstAge=0;Sound?.Invoke("lever"); }
         }
         public void Tick(float dt,bool pumping,bool pulling)
         {

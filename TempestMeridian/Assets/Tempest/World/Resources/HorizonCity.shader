@@ -188,12 +188,21 @@ Shader "Tempest/HorizonCity"
                 half roof=IsFinish(kind,235);
                 half brick=IsFinish(kind,169);
                 half wood=IsFinish(kind,227);
-                half plank=smoothstep(.08h,.16h,abs(frac(p.y*11)-.5h));
-                colour*=1.0h + aggregate*(.14h+.52h*tarmac+.59h*foliage)
+                // Resolve repeated details to their mean as they approach a
+                // pixel in either eye. Keep plaster and brick distinct up close.
+                half verticalDetail=saturate(1.0h-fwidth(p.y)*23.0h);
+                half plank=lerp(.76h,smoothstep(.08h,.16h,abs(frac(p.y*11)-.5h)),verticalDetail);
+                half plaster=IsFinish(kind,213);
+                half patina=plaster*(.26h*(grain.r-.5h)+.18h*aggregate);
+                patina-=saturate(plaster+brick+stone)*occlusion*(.16h+.12h*grain.r);
+                colour*=1.0h + patina + aggregate*(.14h+.55h*tarmac+.35h*foliage)
+                    + tarmac*(grain.b-.5h)*.31h
                     + stone*(tile.g-.79h)*.59h+roof*(tile.a-.75h)*.89h
                     + brick*(tile.r-.8h)*.64h+wood*((plank-.8h)*.16h+(grain.b-.5h)*.31h);
-                half3 rimColour=half3(.74h,.89h,.77h)*foliage;
-                colour+=rimColour*input.surface.w*.056h;
+                // Cool understorey, warm upper leaves and a translucent edge.
+                half crown=saturate(.49h+.44h*up+(grain.b-.5h)*.55h);
+                colour*=lerp(half3(1,1,1),lerp(half3(.63h,.79h,.92h),half3(1.1h,1.04h,.85h),crown),foliage);
+                colour+=half3(.59h,.77h,.44h)*foliage*input.surface.w*(.019h+.049h*crown);
                 half decline=(1-_Civic.z)*foliage;
                 colour=lerp(colour,half3(.327h,.174h,.064h)*input.illumination.rgb,
                             decline*(.38h+.54h*grain.r));
@@ -203,7 +212,10 @@ Shader "Tempest/HorizonCity"
                 half sky = smoothstep(-.075h, .29h, input.surface.z);
                 half3 reflected = lerp(half3(.055h, .112h, .16h), _TempestHaze.rgb, sky);
                 half band=smoothstep(.46h,.52h,grain.r)*(1-smoothstep(.5h,.75h,grain.r));
-                reflected+=half3(.09h,.104h,.12h)*band;
+                reflected+=half3(.076h,.094h,.12h)*band;
+                // Independently tinted panes retain the stable building circuit ID.
+                reflected*=.81h+.27h*frac(input.uv.x*32.0);
+                reflected+=half3(.19h,.13h,.076h)*_TempestDay.y*sky;
                 colour = lerp(colour, reflected, glazing * (.21h + .48h * input.surface.w + .08h * grain.r));
                 half edge=saturate(_MainLightPosition.x/max(_MainLightPosition.y,.12h)*.67h);
                 half west=saturate(-_MainLightPosition.x/max(_MainLightPosition.y,.12h)*.56h);
@@ -211,6 +223,7 @@ Shader "Tempest/HorizonCity"
                 shadow*=1-smoothstep(.38h,1.34h,p.y);
                 shadow*=.42h+.52h*saturate(up);
                 shadow*=1-.74h*_TempestClimate.x;
+                colour*=1.0h-.10h*atlas.r*occlusion;
                 if ((wet + snow) > .001h && up > .13h && p.y > .332)
                 {
                     half3 detail = SAMPLE_TEXTURE2D(_TempestSurface, sampler_TempestSurface, p.xz * .251).rgb;
@@ -219,13 +232,14 @@ Shader "Tempest/HorizonCity"
                     // pools on those faces directly to avoid depth fighting in stereo.
                     half street = step(.351, p.y) * step(p.y, .375) * step(.97h, up);
                     half shore = (.18h + .335h * wet) - detail.r;
-                    half puddle = smoothstep(-.018h, .014h, shore) * street * saturate(7.5h * wet);
+                    half puddle = smoothstep(-.026h, .021h, shore) * street * saturate(7.5h * wet);
                     half3 reflection = lerp(half3(.13h, .49h, .71h), half3(.075h, .21h, .35h), _TempestHaze.w);
                     reflection += half3(.51h, .63h, .67h) * smoothstep(.73h, .86h, detail.g);
                     reflection = lerp(reflection, _TempestHaze.rgb, .37h + .26h * input.surface.w);
                     reflection += half3(.84h, .36h, .15h) * _TempestDay.y * detail.g * .45h;
                     reflection += .118h * (1.0h - smoothstep(.00h, .038h, shore));
-                    colour = lerp(colour, reflection, puddle * .91h);
+                    half gloss = saturate(.38h+.54h*input.surface.w+.12h*detail.b);
+                    colour = lerp(colour, reflection, puddle * gloss);
 
                     // Slopes hold less snow. Irregular edges advance with accumulation,
                     // while tyre lanes stay darker along the principal avenue.
@@ -260,7 +274,7 @@ Shader "Tempest/HorizonCity"
                 float supply=lerp(saturate(2.0*grid),smoothstep(circuit-.055,circuit+.055,grid),room);
                 float offline=(1.0-supply)*electric*(1.0-emergency);
                 half3 lit=paint.rgb*(1.15h+.67h*(1-_TempestDay.x))+.035h;
-                float blinds=.68+.32*smoothstep(.1,.22,abs(frac(p.y*19.0)-.5));
+                float blinds=lerp(.90, .68+.32*smoothstep(.1,.22,abs(frac(p.y*19.0)-.5)),verticalDetail);
                 lit*=lerp(1.0,blinds*(1.0-.48*_TempestDay.x),room);
                 colour = lerp(lit, colour, saturate(paint.a * 1.38h));
                 colour = lerp(colour, half3(.018h, .033h, .057h) * NightTint(), offline);

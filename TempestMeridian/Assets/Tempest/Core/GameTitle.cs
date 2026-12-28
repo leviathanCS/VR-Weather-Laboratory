@@ -6,6 +6,6 @@ namespace Tempest
         public const string Subtitle="Poslední meteorologická stanice";
         // Keep the display punctuation out of file paths shared between platforms.
         public const string FileName="TEMPEST Meridian";
-        public const string Version="6.2.1";
+        public const string Version="7.3.0";
     }
 }

@@ -7,20 +7,11 @@ namespace Tempest
     {
         Camera relay;
         Text regionTag,request,objective,timer,payment;
-        RawImage viewfinder,archivePic;
+        RawImage viewfinder;
         Image progressStrip;
         readonly RenderTexture[] regions=new RenderTexture[10];
         float cameraDue,boardDue;
         int capturedRegion=-1,capturedSite=-1;
-        static readonly int[] CameraRegion={0,0,1,2,3,6,9};
-        readonly Texture2D[] logPhotos=new Texture2D[7];
-        Texture LogPhoto(int index)
-        {
-            if(!logPhotos[index])logPhotos[index]=Resources.Load<Texture2D>("Logbook/Chapter"+index);
-            if(logPhotos[index])return logPhotos[index];
-            var photo=regions[CameraRegion[index]];
-            return photo?photo:regions[level];
-        }
         void BuildMonitor()
         {
             var f=guideParts.Part("Regional dispatch",new Vector3(-1.045f,1.93f,-1.175f));
@@ -70,8 +61,7 @@ namespace Tempest
                 var rt=new RenderTexture(384,216,16,RenderTextureFormat.ARGB32){name="Network feed "+level};
                 rt.Create();regions[level]=rt;
             }
-            int need=trial.Sandbox&&!experiment?NeedFor(level):-1;
-            int focus=!trial.Sandbox?trial.GoalSite:LocalRunning?trial.LocalTarget:trial.Sim.Applied||need<0?trial.Sky.Target:Civic.Target(need);
+            int focus=trial.Free?trial.Sky.Target:trial.GoalSite;
             if(capturedRegion!=level||capturedSite!=focus||now>=cameraDue&&spot==2&&!paused)
             {
                 cameraDue=now+(xr?3.5f:1.55f);
@@ -85,28 +75,23 @@ namespace Tempest
             if(now<boardDue)return;
             boardDue=now+.16f;
             var t=trial;
-            regionTag.text=Forecast.Cities[level].ToUpperInvariant()+"    /    "+(t.Crisis?"SOS":t.Sandbox?"VOLNÁ HRA":"MISE "+(t.Job+1).ToString("00"));
-            timer.text=Clock(t.Sandbox?t.Sky.Hour*60:t.Remaining);
-            request.text=t.Over?(t.Won?"Splněno":t.Crisis?"Konec směny":t.Damage>=75?"Pole zaplavené":"Čas vypršel"):t.Sandbox?Forecast.Dominant(t.Sim.ActiveMask):
-                t.Crisis?t.Brief:t.Task.Name;
-            objective.text=t.Sandbox?"Voda   "+(int)t.Sim.Water+" l\n"+(int)t.Sim.Energy+" kWh":
-                t.Over?t.FinalScore+" bodů":t.Site(t.GoalSite)+"\n"+(t.Crisis?RainTrial.Targets[t.Incident]:
-                t.First?(t.Harvest>=92?"Stáhni STOP":"Závlaha"):(Forecast.Events[t.Task.Effect]+"   "+t.Task.Seconds+" s"+(t.Task.Visit?" v ulicích":"")));
-            float progress=t.Sandbox?t.Sim.Water/t.Sim.Capacity:t.Progress;
+            int done=CompletedIn(level);
+            regionTag.text=Forecast.Cities[level].ToUpperInvariant()+"    /    "+done+" z 5";
+            timer.text=t.Guided && t.Timed?Clock(Mathf.Ceil(t.Remaining)):"";
+            request.text=t.Over?(t.Won?"Mise splněna":t.Damage>=75?"Pole zaplavené":"Čas vypršel"):
+                t.Free?(career.Started?"Stanice připravena":"Spuštění stanice"):t.Task.Name;
+            objective.text=t.Over?(t.Won?t.FinalScore+" bodů   •   "+t.Stars+" / 3 hvězd":"Zkus to znovu"):
+                t.Free?(career.Started?TabletKey+"   /   Vybrat misi":NextInstruction()):
+                t.Site(t.GoalSite)+"   /   "+t.Objective;
+            float progress=t.Free?done*.2f:t.Won?1:t.Progress;
             progressStrip.rectTransform.sizeDelta=new Vector2(Mathf.Max(1,528*progress),29);
-            payment.text=t.Sandbox?"Příjem  +"+career.Payday+" kr.":Mathf.RoundToInt(progress*100)+" %      "+(t.Over?"+"+t.Earned:t.Crisis?"+"+(35+4*t.Wave):"až 306")+" kr.";
-            if(t.Sandbox)ShowLocalReport();
-        }
-        void SwitchRegion(int index)
-        {
-            training=0;Begin(true,index);Arrive(2);OpenShutters();
-            sounds.Play("travel");
+            payment.text=t.Over?(t.Won?"+"+t.Earned+" kr.    "+CompletionNote():TabletKey+"   /   Mapa misí"):
+                t.Free?career.Credits+" kr.":Mathf.FloorToInt(progress*100)+" %      "+RewardFor(t.Job)+" kr.";
         }
         void CloseMonitor()
         {
             if(relay){relay.enabled=false;relay.targetTexture=null;}
             foreach(var r in regions)if(r){r.Release();Destroy(r);}
-            if(mapTexture)Destroy(mapTexture);
         }
     }
 }

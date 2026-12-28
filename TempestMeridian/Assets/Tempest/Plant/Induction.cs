@@ -17,6 +17,7 @@ namespace Tempest
         readonly Vector3 signalPoint=new Vector3(1.16f,1.79f,-1.44f);
         void BuildTrainer()
         {
+            BuildControllerLessons();
             skip=KeyAt(normal,12,-645,437,247,60,"Přeskočit úvod",23);
             var b=guideParts.Part("Remote signal",signalPoint);
             beacon=b.Root;
@@ -68,9 +69,9 @@ namespace Tempest
         }
         void Intro()
         {
-            training=1;
-            Begin(false,0);
-            if(career.ReadLog==0){OpenPage(Journal);log=0;}
+            if(trial!=null && trial.Guided)return;
+            training=xr?4:1;
+            Begin(true,0);
             refresh=0;
         }
         void FinishIntro(bool skipped)
@@ -83,7 +84,9 @@ namespace Tempest
             }
             else
             {
-                sounds.Play("success");Notify("Výcvik dokončen   •   Nádrž je plná");
+                sounds.Play("success");
+                // Do not cover the next instruction with an unrelated success banner.
+                messageUntil=0;
             }
         }
         void Coach(float now)
@@ -95,10 +98,11 @@ namespace Tempest
                     training=2;messageUntil=0;sounds.Play("press");refresh=0;
                 }
                 if(training==3 && spot==0){ training=4;sounds.Play("success");refresh=0; }
-                if(training==4 && trial.Strokes==3)FinishIntro(false);
+                if(training==4 && trial.Strokes==3 && !Held(Pump))FinishIntro(false);
             }
             beacon.gameObject.SetActive(training>0 && training<=3);
-            skip.enabled=training!=0;
+            skip.enabled=training!=0||trial.Practising;
+            if(skip.enabled)skip.text=trial.RepairLesson?"Přeskočit opravu":trial.RadarLesson?"Přeskočit radar":"Přeskočit úvod";
             crosshair.gameObject.SetActive(training==1 && !xr);
             mouseSketch.gameObject.SetActive(!xr && (Calibrating || training==4));
             if(training==0)return;
@@ -127,11 +131,28 @@ namespace Tempest
             else Notify("Zamiř na žluté OK");
             return true;
         }
-        void TrainingText(int step)
+        int TrainingIndex(int step,int held)
         {
-            int index=training<=3?training:step==Collar?4:4+Mathf.Min(2,step);
-            phase.text="ÚVOD   /   "+index+" ze 6";
-            for(int i=0;i<6;i++)marks[i].color=Hue(i+1<index?Mint:i+1==index?Gold:Steel);
+            if(held==Hose||held==Collar||held==Gate||held==Pump)step=held;
+            return training<=3?training:step==Hose?4:step==Collar?5:step==Gate?6:7;
+        }
+        void TrainingText(int step,int held)
+        {
+            int index=TrainingIndex(step,held);
+            if(held==Hose||held==Collar||held==Gate||held==Pump)step=held;
+            if(xr)index-=3;
+            phase.text=xr?"VODÁRNA    /    "+index+" ze 4":"ÚVOD   /   "+index+" ze 7";
+            if(held<0&&Time.unscaledTime<messageUntil){action.text=message;return;}
+            if(training==4&&spot!=0&&held<0)
+            {
+                action.text=(xr?(career.LeftHand?"X":"A"):"1")+"   /   Zpět do vodárny";
+                return;
+            }
+            if(held>=0&&trial.ReadyToRelease(held))
+            {
+                action.color=Hue(Mint);action.text=held==Pump?"Pusť rukojeť   "+trial.Strokes+" / 3":"Pusť úchop";
+                return;
+            }
             if(training==1)
             {
                 Vector3 v=Eye.transform.InverseTransformPoint(signalPoint);
@@ -145,10 +166,16 @@ namespace Tempest
             }
             else if(training==3)
             {
-                action.text=xr?(career.LeftHand?"X":"A")+"   /   Přesuň se do vodárny":"Stiskni 1 pro přesun do vodárny";
+                string shortcut=career.LeftHand?"X":"A";
+                action.text=xr?career.Smooth?"Jdi vlevo do vodárny nebo stiskni "+shortcut:
+                    shortcut+"   /   Přesuň se do vodárny":"Stiskni 1 pro přesun do vodárny";
             }
             else if(step==Hose)action.text=Held(Hose)&&trial.Nozzle==Port?"Pusť koncovku":
-                xr?"Drž úchop a přesuň hadici do kruhu":"Levým přetáhni hadici do kruhu";
+                xr?held==Hose?"Přesuň hadici do modrého kruhu":"Uchop žlutě označenou hadici":"Levým přetáhni hadici do kruhu";
+            else if(xr&&step==Collar)action.text="Otoč objímkou doprava";
+            else if(xr&&step==Gate)action.text="Otoč ventilem doprava";
+            else if(xr&&step==Pump)action.text="Stlač pumpu   "+trial.Strokes+" / 3";
+            else action.text=DispatchText(step);
         }
     }
 }

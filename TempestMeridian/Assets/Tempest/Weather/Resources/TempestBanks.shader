@@ -72,6 +72,7 @@ Shader "Tempest/CloudBanks"
                     rain=local.x;
                     bank=smoothstep(.04,.44,max(local.x,local.y));
                     bank*=smoothstep(2,3.8,c.z)*(1-smoothstep(20,22,c.z));
+                    bank*=1-smoothstep(11,14,abs(c.x));
                     size=float2(3.1+rank,1.56+rank*.57);
                     c.y-=bank*.52;
                 }
@@ -115,7 +116,8 @@ Shader "Tempest/CloudBanks"
                 // geometry and apparent size consistent between the two eyes.
                 float3 offset=_TempestEye-c;
                 float distanceToEye=length(offset);
-                float3 right=normalize(float3(-offset.z,0,offset.x)+float3(.0001,0,0));
+                float3 right=float3(-offset.z,0,offset.x);
+                right*=rsqrt(max(.000001,dot(right,right)));
                 float3 up=sheet>.5?float3(0,1,0):normalize(cross(right,offset)+float3(0,.0001,0));
                 bank*=smoothstep(1.45,3.7,distanceToEye);
                 float3 pos=c+(corner.x*size.x*right+corner.y*size.y*up)*saturate(bank*10);
@@ -150,9 +152,13 @@ Shader "Tempest/CloudBanks"
                 }
                 float2 warped=uv+(detail.rg-.5)*float2(.148,.247);
                 half4 shape=SAMPLE_TEXTURE2D(_TempestVapour,sampler_TempestVapour,warped);
-                half alpha=smoothstep(.016h,.64h,shape.a)*saturate(.91h+.12h*detail.g);
+                // The detail texture repeats. Feather the actual silhouette
+                // before distortion can reveal the opposite edge of the tile.
+                half2 edgeFade=saturate(min(uv,1-uv)*14);
+                half alpha=smoothstep(.016h,.64h,shape.a)*saturate(.91h+.12h*detail.g)*edgeFade.x*edgeFade.y;
                 half depth=saturate(.77h*shape.a+.46h*detail.r);
                 half rim=(1-depth)*smoothstep(.15h,.84h,uv.y);
+                if(_TempestDay.w>.5)rim*=saturate(.68h+.36h*dot(normalize(input.direction),_TempestSolar.xyz));
                 half light=saturate(.14h+uv.y*.91h+(shape.b-.5h)*.59h+(detail.b-.5h)*.31h);
                 half3 col=lerp(half3(.235h,.37h,.58h),half3(1,.987h,.93h),light);
                 col*=1-.56h*input.density.y*depth;

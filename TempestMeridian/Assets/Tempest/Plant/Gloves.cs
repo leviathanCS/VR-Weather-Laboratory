@@ -6,13 +6,15 @@ namespace Tempest
     // Wrist, palm and two articulated links on each finger share the same finish.
     public sealed class Gloves : System.IDisposable
     {
-        const int Cloth=0x304656, Rubber=0x122330, Pad=0x536F80, Edge=0xB7C9CC;
+        const int Cloth=0x304757, Rubber=0x111D26, Pad=0x486677, Edge=0xA6BCBF;
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         readonly Forge hand;
         readonly Transform[] knuckle=new Transform[5], tip=new Transform[5];
         readonly int side;
         readonly Text clock,objective;
-        int previous=-1;
+        int previous=-1,previousMode=-1;
+        float poseGrip=-1,poseIndex=-1;
+        bool watchLit;
         string lastTask;
 
         public Gloves(Transform parent,bool left)
@@ -64,12 +66,12 @@ namespace Tempest
         void Link(int i,Vector3 start,float length,float r,int accent)
         {
             var a=hand.Part("Knuckle",start);
-            float joint=.504f*length,end=length-joint-r*.52f;
+            float joint=.545f*length,end=length-joint-r*.52f;
             knuckle[i]=a.Root;
             a.Ball(Vector3.zero,new Vector3(r*2,r*2.35f,r*2.7f),Cloth);
             a.Rod(Vector3.zero,Z*joint,r,Cloth,false,10);
             a.Ball(Y*(r*.69f)+Z*(joint*.26f),new Vector3(r*1.76f,r*.98f,joint*.95f),accent);
-            a.Rod(Z*(joint*.72f),Z*(joint*.81f),r*1.035f,Rubber,false,10);
+            a.Rod(Z*(joint*.68f),Z*(joint*.80f),r*1.035f,Rubber,false,10);
             var b=a.Part("Finger",Z*joint);
             tip[i]=b.Root;
             b.Ball(Vector3.zero,Vector3.one*(2*r),Cloth);
@@ -79,27 +81,53 @@ namespace Tempest
             b.Ball(Y*(r*.67f)+Z*(end*.7f),new Vector3(r*1.47f,r*.72f,end*.86f),Pad);
         }
 
-        public void Pose(float grip,float trigger,RainTrial t,string task)
+        public void Pose(float grip,float trigger,RainTrial t,string task,int held=-1)
         {
             grip=Mathf.Clamp01(grip);
             trigger=Mathf.Clamp01(trigger);
+            // Close the index finger too when carrying a handle with the side grip.
+            // Keep the free finger exact when touching the tablet.
+            if(held>=0)
+            {
+                float wrap=RainTrial.Rotary(held)?.72f:RainTrial.Portable(held)?.88f:.79f;
+                grip=Mathf.Min(.91f,Mathf.Max(grip,wrap));
+                trigger=Mathf.Min(.90f,Mathf.Max(trigger,wrap-.11f));
+            }
+            if(Mathf.Abs(grip-poseGrip)>.006f || Mathf.Abs(trigger-poseIndex)>.006f)
+            {
+                poseGrip=grip;poseIndex=trigger;
+                Bend(grip,trigger);
+            }
+            Readout(t,task);
+        }
+        void Bend(float grip,float trigger)
+        {
             for(int i=0;i<4;i++)
             {
                 float curl=i==0?trigger:grip;
-                float bend=Mathf.Lerp(7+i*4,68+i*3,curl);
+                float bend=Mathf.Lerp(8+i*3.4f,65+i*3.6f,curl);
                 knuckle[i].localRotation=Quaternion.Euler(bend,(1.5f-i)*3.2f*side*(1-curl),0);
-                tip[i].localRotation=Quaternion.Euler(Mathf.Lerp(12+i*3,96,curl),0,0);
+                tip[i].localRotation=Quaternion.Euler(Mathf.Lerp(13+i*3,91,curl),0,0);
             }
             knuckle[4].localRotation=Quaternion.Euler(19+18*grip,(38-55*grip)*side,-side*29);
             tip[4].localRotation=Quaternion.Euler(8-18*grip,-side*(14+38*grip),0);
+        }
+        void Readout(RainTrial t,string task)
+        {
             if(!clock || t==null)return;
-            int value=t.Sandbox?Mathf.FloorToInt(Mathf.Repeat(t.Sky.Hour,24)*60):Mathf.Max(0,Mathf.CeilToInt(t.Remaining));
-            if(previous!=value)
+            // Only a mission with a deadline uses a clock. Otherwise the large
+            // line shows progress (or water in the idle station) at a glance.
+            int mode=t.RepairLesson?5:t.RadarLesson?4:t.Over?3:t.Free?2:t.Timed?1:0;
+            int value=mode==5?(t.Down?t.RepairStep:5):mode==4?t.GoalSite+1:mode==3?t.Stars:mode==2?Mathf.CeilToInt(t.Sim.Water):
+                mode==1?Mathf.Max(0,Mathf.CeilToInt(t.Remaining)):
+                Mathf.FloorToInt(t.First?t.Harvest:t.Progress*100);
+            if(previous!=value || previousMode!=mode)
             {
-                clock.text=(value/60).ToString("00")+":"+(value%60).ToString("00");
-                previous=value;
+                clock.text=mode==5?value+" / 5":mode==4?"Cíl "+value:mode==3?value+" / 3":mode==2?value+" l":
+                    mode==1?(value/60).ToString("00")+":"+(value%60).ToString("00"):value+" %";
+                clock.color=mode==1&&value<=30?new Color32(255,132,88,255):new Color32(172,255,236,255);
+                previous=value;previousMode=mode;
             }
-            clock.color=!t.Sandbox && value<=30?new Color32(255,132,88,255):new Color32(172,255,236,255);
             task=task??"";
             if(task==lastTask)return;
             lastTask=task;
@@ -112,8 +140,12 @@ namespace Tempest
         {
             if(!clock)return;
             Vector3 line=clock.transform.position-eye.position;
-            bool glance=line.sqrMagnitude<.92f&&Vector3.Dot(line.normalized,eye.forward)>.86f&&Vector3.Dot(line.normalized,clock.transform.forward)>.32f;
-            clock.enabled=objective.enabled=glance;
+            Vector3 dir=line.normalized;
+            bool glance=line.sqrMagnitude<(watchLit?1f:.92f)
+                && Vector3.Dot(dir,eye.forward)>(watchLit?.80f:.86f)
+                && Vector3.Dot(dir,clock.transform.forward)>(watchLit?.20f:.32f);
+            watchLit=glance;
+            if(clock.enabled!=glance)clock.enabled=objective.enabled=glance;
         }
         public void Dispose()=>hand.Dispose();
     }

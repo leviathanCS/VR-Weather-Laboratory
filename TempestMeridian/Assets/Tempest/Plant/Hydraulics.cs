@@ -59,7 +59,7 @@ namespace Tempest
             throughput+=dt*(.24f+pressure*1.52f);
 
             coupler.localPosition=nozzlePosition;
-            gate.localRotation=Roll(-540*valve);
+            gate.localRotation=Roll(-120*valve);
             plunger.localPosition=Grip-Y*(.47f*stroke);
             BendHose(nozzlePosition-V(0,.204f,.043f));
             supplyNeedle.localRotation=Roll(124-191*upstream+upstream*1.7f*Mathf.Sin(7*clock));
