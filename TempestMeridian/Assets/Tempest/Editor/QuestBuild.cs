@@ -12,6 +12,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
+using UnityEngine.XR.OpenXR.Features;
 using UnityEngine.XR.OpenXR.Features.Interactions;
 using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
 
@@ -64,8 +65,19 @@ namespace Tempest.Editor
             FeatureHelpers.RefreshFeatures(Group);
             var config=OpenXRSettings.GetSettingsForBuildTargetGroup(Group);
             config.renderMode=OpenXRSettings.RenderMode.SinglePassInstanced;
+            config.foveatedRenderingApi=OpenXRSettings.BackendFovationApi.SRPFoveation;
+            var peripheral=config.GetFeature<FoveatedRenderingFeature>();
+            if(!peripheral)throw new BuildFailedException("Missing OpenXR foveation feature.");
+            peripheral.enabled=true;
+            var settings=new SerializedObject(peripheral);
+            settings.FindProperty("useEyeTracking").boolValue=false;
+            settings.FindProperty("m_EnableDynamicFoveation").boolValue=true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(peripheral);
+            if(!peripheral.enabled||peripheral.UseEyeTracking||!peripheral.DynamicFoveationEnabled)
+                throw new BuildFailedException("Unexpected XR rendering configuration.");
             config.latencyOptimization=OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
-            PlayerSettings.Android.bundleVersionCode=16;
+            PlayerSettings.Android.bundleVersionCode=21;
             var quest=config.GetFeature<MetaQuestFeature>();
             quest.enabled=true;
             quest.ForceRemoveInternetPermission=true;

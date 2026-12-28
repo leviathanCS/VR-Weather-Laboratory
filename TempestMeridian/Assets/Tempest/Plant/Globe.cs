@@ -49,6 +49,7 @@ namespace Tempest
         {
             const int cols=48,rows=24;
             const float size=.264f;
+            globe.Globe(size+.007f);
             for(int j=0;j<rows;j++)
             {
                 float south=-87f+174f*j/rows,north=-87f+174f*(j+1)/rows;
@@ -145,13 +146,13 @@ namespace Tempest
         {
             var g=guideParts.Part("Meridian survey globe",GlobeOrigin);
             globeBase=g.Root;
-            var globe=g.Part("Archipelagos",Vector3.zero);planet=globe.Root;
+            var globe=g.Part("Archipelagos",Vector3.zero,SurfaceId.Globe);planet=globe.Root;
             Ocean(globe);
             for(int i=0;i<Coords.Length;i++)Island(globe,i);
-            var mark=globe.Part("Next mission",Vector3.zero);
+            var mark=globe.Part("Next mission",Vector3.zero,SurfaceId.None);
             globeMark=mark.Root;
             Badge(mark,NextGold,true,false);
-            var cursor=globe.Part("Map cursor",Vector3.zero);
+            var cursor=globe.Part("Map cursor",Vector3.zero,SurfaceId.None);
             globeCursor=cursor.Root;
             cursor.Ring(Vector3.zero,Vector3.back,.045f,.0036f,0xFAFFFF,true,24);
             globeCursor.gameObject.SetActive(false);
@@ -300,6 +301,11 @@ namespace Tempest
             var finger=xr&&h.Glove!=null?h.Glove.Point:h.Palm;
             bool near=turning==h?handGrab:xr && ((h.Palm-center).sqrMagnitude<(radius+.087f)*(radius+.087f)
                 || (finger-center).sqrMagnitude<(radius+.044f)*(radius+.044f));
+            if(xr&&turning!=h)
+            {
+                near=h.Reaches(SurfaceId.Globe,.007f);
+                if(DirectOnly&&!near)return false;
+            }
             float projection=Vector3.Dot(ray.direction,center-ray.origin);
             float miss=(center-ray.GetPoint(projection)).sqrMagnitude;
             float reach=(radius+.054f)*(radius+.054f);

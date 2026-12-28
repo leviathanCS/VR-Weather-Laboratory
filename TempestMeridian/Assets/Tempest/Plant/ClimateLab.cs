@@ -16,7 +16,10 @@ namespace Tempest
         static Vector3 Ray(float degrees) => Quaternion.AngleAxis(degrees, Z) * Y;
 
         Forge f;
-        Transform slide, level, wheel, waterLine, billow, pull, rotor, lever, piston;
+        Transform slide, level, wheel, waterLine, billow, pull, rotor, lever, piston, droplet;
+        UnityEngine.UI.Text dialReading;
+        int previousHumidity=-1;
+        float showUntil;
         readonly Transform[] chain = new Transform[5];
         float age, speed, angle;
 
@@ -37,13 +40,27 @@ namespace Tempest
             Tick(0, .6f, .5f, .3f, .15f);
         }
 
-        public void Tick(float dt, float temp, float humidity, float cloud, float wind)
+        public void Tick(float dt, float temp, float humidity, float cloud, float wind, int percentage=-1, bool turning=false)
         {
             age += dt;
             slide.localPosition = V(Heat, 1.02f + .62f * temp, -.16f);
             level.localScale = V(1, .02f + .62f * (1 - temp), 1);
-            wheel.localRotation = Quaternion.AngleAxis(-120 * humidity, Z);
+            wheel.localRotation = Quaternion.AngleAxis((.5f-humidity)*RainTrial.HumiditySweep, Z);
             waterLine.localScale = V(1, .016f + .74f * humidity, 1);
+            // Keep the exact, sensor-rounded setting in view while the wheel turns.
+            // This plate is fixed to the axle, so the digits always stay upright.
+            if(turning)showUntil=age+1.25f;
+            bool show=percentage>=0 && age<showUntil;
+            if(dialReading.enabled!=show)
+            {
+                dialReading.enabled=show;
+                droplet.gameObject.SetActive(!show);
+            }
+            if(show && percentage!=previousHumidity)
+            {
+                dialReading.text=percentage+"%";
+                previousHumidity=percentage;
+            }
 
             pull.localPosition = V(Mist, 1.7f - .62f * cloud, -.24f);
             // Four interlocking links unroll at a time from the chain hoist.
@@ -215,7 +232,7 @@ namespace Tempest
             f.Box(hot, V(.014f, .068f, .015f), Fire, true);
             f.Box(cold, V(.068f, .014f, .015f), Ice, true);
 
-            var g = f.Part("Thermal carriage", V(Heat, 1.33f, -.16f));
+            var g = f.Part("Thermal carriage", V(Heat, 1.33f, -.16f),RainTrial.Heat);
             slide = g.Root;
             g.Box(V(0, 0, .068f), V(.167f, .088f, .073f), Gold);
             g.Box(V(.112f, 0, .055f), V(.19f, .014f, .016f), Yellow, true);
@@ -268,7 +285,15 @@ namespace Tempest
                 f.Quad(p + Ray(a + 30) * .224f, p + Ray(a) * .224f,
                     p + Ray(a + 53) * .055f, p + Ray(a + 83) * .055f, i % 2 == 0 ? Sea : Glass);
             }
-            var dial = f.Part("Iris handwheel", centre);
+            for(int i=0;i<=20;i++)
+            {
+                Vector3 v=Ray((.5f-i/20f)*RainTrial.HumiditySweep);
+                Vector3 face=centre+Z*.044f;
+                bool end=i==0 || i==20;
+                f.Rod(face+v*.235f,face+v*(end?.27f:i%2==0?.256f:.246f),
+                    end?.008f:.004f,end?Yellow:i%2==0?Ice:Teal,true,6);
+            }
+            var dial = f.Part("Iris handwheel", centre,RainTrial.Moisture);
             wheel = dial.Root;
             dial.Ring(Vector3.zero, Z, .195f, .022f, Aqua, false, 48);
             dial.Ring(-Z * .019f, Z, .195f, .005f, Ice, true, 48);
@@ -281,12 +306,23 @@ namespace Tempest
             }
             dial.Box(V(0, .194f, -.002f), V(.044f, .052f, .058f), Gold);
             dial.Box(V(0, .194f, -.033f), V(.025f, .047f, .006f), Pale, true);
+            // The spindle and rim are both valid contact surfaces.
+            dial.Pane(new Vector3(0,0,-.033f),new Vector3(.105f,.105f,.035f));
             Disc(centre + Z * .018f, .077f, .094f, Steel, 8);
             Disc(centre - Z * .034f, .06f, .016f, Sea);
-            Vector3 drop = centre - Z * .046f - Y * .01f;
-            f.Ball(drop, V(.053f, .05f, .019f), Mint, true);
-            f.Quad(drop - .026f * X, drop + Y * .048f - .003f * X,
-                drop + Y * .048f + .003f * X, drop + .026f * X, Mint, true);
+            var emblem=f.Part("Idle water drop",centre-Z*.046f-Y*.01f);
+            droplet=emblem.Root;
+            emblem.Ball(Vector3.zero, V(.053f, .05f, .019f), Mint, true);
+            emblem.Quad(-.026f*X,Y*.048f-.003f*X,Y*.048f+.003f*X,.026f*X,Mint,true);
+            dialReading=f.Label("",centre-Z*.047f,.039f,White);
+            dialReading.name="Humidity on spindle";
+            // Mark the sign as well as the two hard stops.
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var p=centre+V(sign*.061f,-.262f,.019f);
+                f.Box(p,V(.041f,.009f,.009f),Ice,true);
+                if(sign>0)f.Box(p,V(.009f,.04f,.008f),Ice,true);
+            }
         }
 
         void Condenser()
@@ -320,7 +356,7 @@ namespace Tempest
             for (int i = 0; i < 2; ++i)
                 f.Ring(foot + Y * (.028f + .808f * i), Y, .257f, .007f, Ice, true, 32);
 
-            var fog = f.Part("Condensed vapour", foot);
+            var fog = f.Part("Condensed vapour", foot,SurfaceId.None);
             billow = fog.Root;
             fog.Ball(V(0, .246f, 0), V(.433f, .468f, .425f), Fog);
             for (int i = 0; i < 8; ++i)
@@ -335,7 +371,7 @@ namespace Tempest
             Disc(V(Mist, 1.96f, -.294f), .047f, .017f, Gold, 12);
             Bolt(V(Mist, 1.96f, -.306f), .014f);
 
-            var g = f.Part("Hoist pull", V(Mist, 1.70f, -.24f));
+            var g = f.Part("Hoist pull", V(Mist, 1.70f, -.24f),RainTrial.Mist);
             pull = g.Root;
             g.Rod(-X * .118f, X * .118f, .024f, Yellow);
             for (int s = -1; s <= 1; s += 2)
@@ -411,7 +447,7 @@ namespace Tempest
                 f.Box(V(Air + .144f, 1.04f + .056f * i, -.164f),
                     V(i % 2 == 0 ? .052f : .03f, .012f, .01f), i > 7 ? Yellow : White, true);
 
-            var g = f.Part("Wind throttle", V(Air, 1.04f, -.22f));
+            var g = f.Part("Wind throttle", V(Air, 1.04f, -.22f),RainTrial.Blower);
             lever = g.Root;
             g.Box(V(.067f, 0, .04f), V(.19f, .05f, .066f), Blue);
             g.Box(V(.14f, 0, .026f), V(.093f, .021f, .027f), Yellow, true);

@@ -18,6 +18,7 @@ Shader "Tempest/PlantGlass"
                 float4 _Flow;
             CBUFFER_END
             float4 _TempestSystems;
+            float4 _StationWeather;
             struct Input
             {
                 float3 pos:POSITION;
@@ -100,7 +101,11 @@ Shader "Tempest/PlantGlass"
                 float current=abs(frac(x*.47+.02*sin(r*4))-.5);
                 float charge=surge*(1-smoothstep(.014,.138,current));
                 water+=float3(.37,.69,.58)*charge+float3(.018,.19,.12)*surge;
-                return half4(water*gain,saturate(.33+.36*level+.21*pulse+.46*charge)*saturate(_Flow.y*7+surge));
+                // A compression front races from the pump to the center of the window.
+                float reach=abs(i.uv.x-(_StationWeather.w*7.5+1.32));
+                float crestLight=(1-smoothstep(.11,1.82,reach))*step(.0,_StationWeather.w);
+                water+=float3(.75,1.14,1.09)*crestLight;
+                return half4(water*gain,saturate(.33+.36*level+.21*pulse+.46*charge+.5*crestLight)*saturate(_Flow.y*7+surge));
             }
             ENDHLSL
         }

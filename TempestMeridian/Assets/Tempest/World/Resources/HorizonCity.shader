@@ -3,6 +3,7 @@ Shader "Tempest/HorizonCity"
     Properties
     {
         [HideInInspector] _Civic("District response", Vector) = (0.7,1,1,1)
+        [HideInInspector] _WindSupply("Wind farm test", Float) = 0
         [HideInInspector] _Basin("Freshwater catchment", Vector) = (0,0,0,0)
         [NoScaleOffset] _LightField("Ground lighting", 2D) = "black" {}
         [NoScaleOffset] _Reflection("Waterfront", 2D) = "black" {}
@@ -33,6 +34,7 @@ Shader "Tempest/HorizonCity"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Pulse;
                 float4 _Civic; // reservoir, electric circuits, nature, commerce
+                float _WindSupply;
                 float4 _Basin; // local freshwater centre XZ, inverse radii
                 float4 _Legacy; // structural damage, freeze, burn, crop condition
                 float4 _Zone; // burn origin xz, region, construction
@@ -162,7 +164,7 @@ Shader "Tempest/HorizonCity"
                     return half4(lerp(incandescent,half3(.137h,.041h,.028h),smoothstep(.59h,.77h,crust)),1);
                 }
                 half wet = weather.b;
-                half snow = weather.a;
+                half snow = weather.a*(1-step(.729,frac(input.uv.y*32.0)));
                 half storm = max(weather.r, weather.g * .63h);
                 // Project the same drifting field onto roofs and streets. Use a
                 // second, stationary projection for fine plaster and stone grain.
@@ -269,6 +271,13 @@ Shader "Tempest/HorizonCity"
                 // Use a continuous mask here. The mobile compiler can otherwise
                 // reuse a min16 predicate for the branch and the supply mix.
                 float grid=_Civic.y*(1.0-_TempestBlackout);
+                // When returning power from the wind farm the streets switch on
+                // in order from the western substation to the far quay.
+                UNITY_BRANCH if(_WindSupply>.5)
+                {
+                    float reach=saturate((p.x+.18*p.z+8.8)*.047);
+                    grid=saturate((grid-reach*.61)*2.57);
+                }
                 float circuit=frac(input.uv.x*32.0);
                 float room=1.0-saturate(abs((float)kind-107.0)*2.0);
                 float supply=lerp(saturate(2.0*grid),smoothstep(circuit-.055,circuit+.055,grid),room);
@@ -283,6 +292,8 @@ Shader "Tempest/HorizonCity"
                 colour*=1-glazing*(1-grid)*.77h;
                 half tenants=glazing*(1-_TempestDay.x)*smoothstep(.66h,.96h,circuit)*grid*_Civic.w;
                 colour=lerp(colour,half3(.982h,.545h,.193h),tenants*.77h);
+                half recovered=glazing*grid*_WindSupply*smoothstep(.35h,.62h,circuit);
+                colour=lerp(colour,half3(1,.486h,.092h),recovered*.89h);
                 // Diffuse ambient spill on wet paving fades with the grid.
                 half pavement = step(.351, p.y) * step(p.y, .375) * step(.97h, up);
                 half lamps = pavement * wet * (1 - _TempestDay.x) * grid;

@@ -192,7 +192,7 @@ namespace Tempest
                 for(int s=-1;s<=1;s+=2) f.Rod(end,end+V(-.047f,s*.049f,0),.012f,Gold,true,8);
             }
 
-            var n=f.Part("Feed coupling",Rack);
+            var n=f.Part("Feed coupling",Rack,RainTrial.Hose);
             coupler=n.Root;
             n.Rod(-Z*.128f,Z*.027f,.097f,Night,false,12);
             n.Rod(Z*.022f,Z*.151f,.069f,Alloy);
@@ -288,7 +288,7 @@ namespace Tempest
             Studs(Wheel+Z*.174f,.135f,8,.016f);
             Band(Wheel+Z*.109f,Z,.084f,.075f,Copper,8);
 
-            var w=f.Part("Isolation valve",Wheel);
+            var w=f.Part("Isolation valve",Wheel,RainTrial.Gate);
             gate=w.Root;
             w.Ring(Vector3.zero,Z,.206f,.029f,Red,false,44);
             for(int i=0;i<6;i++)
@@ -321,7 +321,7 @@ namespace Tempest
             Flange(V(1.017f,2.42f,.46f),X,.124f);
             f.Ball(V(1.151f,2.42f,.46f),V(.241f,.241f,.241f),Steel);
             f.Rod(V(1.151f,2.42f,.46f),V(1.151f,2.149f,.593f),.094f,Steel);
-            var run=f.Part("Transfer stream",Vector3.zero);
+            var run=f.Part("Transfer stream",Vector3.zero,SurfaceId.None);
             headerPulse=run.Root;
             for(int i=0;i<3;i++)
             {
@@ -368,20 +368,20 @@ namespace Tempest
             for(int s=-1;s<=1;s+=2)
                 f.Box(V(.71f+s*.033f,1.729f,-.019f),V(.017f,.074f,.008f),Gold,true,Roll(-s*58));
 
-            var handle=f.Part("Pump grip",Grip);
+            var handle=f.Part("Pump grip",Grip,RainTrial.Pump);
             plunger=handle.Root;
             handle.Rod(-Y*.683f,-Y*.046f,.047f,Alloy);
             handle.Rod(-Y*.076f,-Y*.01f,.076f,Night,false,12);
-            handle.Rod(-X*.198f,X*.198f,.045f,Amber);
+            handle.Rod(-X*.198f,X*.198f,.029f,Amber);
             handle.Rod(-X*.068f,X*.068f,.061f,Gold,false,12);
             for(int s=-1;s<=1;s+=2)
             {
-                handle.Rod(X*(s*.081f),X*(s*.187f),.05f,Night,false,14);
-                handle.Rod(X*(s*.184f),X*(s*.202f),.055f,Amber,false,14);
+                handle.Rod(X*(s*.076f),X*(s*.187f),.031f,Night,false,14);
+                handle.Rod(X*(s*.184f),X*(s*.202f),.039f,Amber,false,14);
                 for(int j=0;j<4;j++)
                 {
                     float d=.088f+j*.024f;
-                    handle.Rod(X*(s*d),X*(s*(d+.009f)),.053f,Frame,false,14);
+                    handle.Rod(X*(s*d),X*(s*(d+.009f)),.033f,Frame,false,14);
                 }
             }
             handle.Rod(-Z*.061f,-Z*.074f,.028f,Steel,false,6);
@@ -442,7 +442,7 @@ namespace Tempest
             Vector3 shine=Around(-49)*.408f;
             f.Rod(Tank+shine+Y*.035f,lid+shine-Y*.034f,.009f,Steel,false,8);
             f.Rod(Tank+shine+Y*.863f,Tank+shine+Y*1.345f,.01f,Glint,true,8);
-            var contents=f.Part("Water column",Tank);
+            var contents=f.Part("Water column",Tank,SurfaceId.None);
             waterBody=contents.Root;
             contents.Rod(Vector3.zero,Y*Column,.396f,Turquoise,false,40);
             for(int i=0;i<15;i++)
@@ -451,12 +451,12 @@ namespace Tempest
                 int color=i==1 ? Glint : i<4 ? Aqua : i<10 ? 0x19D1DB : 0x12B0C7;
                 contents.Quad(b,a,a+Y*Column,b+Y*Column,color,true);
             }
-            var head=f.Part("Water crest",Tank);
+            var head=f.Part("Water crest",Tank,SurfaceId.None);
             surface=head.Root;
             head.Ring(Vector3.zero,Y,.391f,.015f,Glint,true,36);
             head.Rod(-Y*.01f,Y*.005f,.386f,Aqua,true,32);
             head.Ring(Y*.007f,Y,.281f,.006f,Glint,true,28);
-            var fall=f.Part("Tank inlet",lid);
+            var fall=f.Part("Tank inlet",lid,SurfaceId.None);
             jet=fall.Root;
             fall.Rod(Vector3.zero,-Y*Column,.035f,Aqua,true,10);
             fall.Rod(Right*.042f,-Y*Column+Right*.05f,.006f,Glint,true,6);
@@ -487,9 +487,11 @@ namespace Tempest
         Vector3 lastEnd;
         bool posed;
 
+        readonly Vector3[] handTrail=new Vector3[Segments+1];
         void HoseMesh()
         {
             var t=Art.Node(transform,"Flexible feed line",Vector3.zero);
+            t.GetComponentInParent<Station>()?.Surfaces.AddTube(t,handTrail,.047f);
             hose=new Mesh {name="Braided intake hose"};
             hose.MarkDynamic();
             int[] index=new int[Segments*Sides*6];
@@ -540,6 +542,7 @@ namespace Tempest
                     p.y=.055f+.065f*floor;
                     velocity.y*=floor;
                 }
+                handTrail[i]=p;
                 Vector3 tangent=velocity.normalized;
                 if(tangent.sqrMagnitude<.5f) tangent=Y;
                 Vector3 v=Vector3.Cross(tangent,u).normalized;

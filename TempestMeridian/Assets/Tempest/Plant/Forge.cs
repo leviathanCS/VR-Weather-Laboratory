@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Tempest
 {
     // One vertex-coloured mesh per rigid assembly. A moving part has its own pivot.
-    public sealed class Forge : IDisposable
+    public sealed partial class Forge : IDisposable
     {
         public readonly Transform Root;
         readonly List<Forge> children=new List<Forge>();
@@ -19,15 +19,32 @@ namespace Tempest
         readonly bool owner;
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
 
-        public Forge(Transform root)
+        readonly TouchSpace space;
+        List<TouchShape> solids;
+        int touch;
+        bool insideBox;
+        void Record(TouchShape part)
+        {
+            if(space==null||touch==SurfaceId.None)return;
+            part.Id=touch;
+            (solids??=new List<TouchShape>()).Add(part);
+        }
+        public Forge(Transform root,bool solid=true)
         {
             Root=root; owner=true;
+            var map=solid?root.GetComponentInParent<Station>(true)?.Surfaces:null;
+            space=map!=null&&map.Enabled?map:null;
+            touch=SurfaceId.Solid;
             mat=new Material(Resources.Load<Shader>("WorkshopSteel")){name="Industrial finishes"};
         }
-        Forge(Transform t, Material parent) { Root=t; mat=parent; }
-        public Forge Part(string name,Vector3 position)
+        Forge(Transform t,Forge parent,int id)
         {
-            var part=new Forge(Art.Node(Root,name,position),mat);children.Add(part);return part;
+            Root=t;mat=parent.mat;space=parent.space;
+            touch=id==SurfaceId.Inherit?parent.touch:id;
+        }
+        public Forge Part(string name,Vector3 position,int id=SurfaceId.Inherit)
+        {
+            var part=new Forge(Art.Node(Root,name,position),this,id);children.Add(part);return part;
         }
         void Add(Vector3 p,Vector3 normal,int col,bool emit)
         {
@@ -41,6 +58,10 @@ namespace Tempest
         }
         public void Quad(Vector3 a,Vector3 b,Vector3 d,Vector3 e,int color,bool glow=false)
         {
+            if(!insideBox&&space!=null&&touch!=SurfaceId.Globe)
+            {
+                Record(TouchShape.Tri(a,b,d));Record(TouchShape.Tri(a,d,e));
+            }
             var norm=Vector3.Cross(b-a,d-a).normalized;
             Face(v.Count);Add(a,norm,color,glow);Add(b,norm,color,glow);Add(d,norm,color,glow);Add(e,norm,color,glow);
         }
@@ -53,6 +74,8 @@ namespace Tempest
         public void Box(Vector3 center,Vector3 size,int color,bool glow=false,Quaternion rotation=default)
         {
             if(rotation==default || rotation.x==0 && rotation.y==0 && rotation.z==0 && rotation.w==0) rotation=Quaternion.identity;
+            if(space!=null)Record(TouchShape.Box(center,size*.5f,rotation));
+            insideBox=true;
             Vector3 x=rotation*X,y=rotation*Y,z=rotation*Z;
             float w=Mathf.Abs(size.x)*.5f,h=Mathf.Abs(size.y)*.5f,d=Mathf.Abs(size.z)*.5f;
             float least=Mathf.Min(w,Mathf.Min(h,d));
@@ -85,6 +108,7 @@ namespace Tempest
                     }
                 }
             }
+            insideBox=false;
         }
         static void Basis(Vector3 axis,out Vector3 a,out Vector3 b)
         {
@@ -95,6 +119,7 @@ namespace Tempest
         public void Rod(Vector3 start,Vector3 end,float radius,int color,bool glow=false,int sides=20)
         {
             var axis=(end-start).normalized; if(axis.sqrMagnitude<.1f)return;
+            if(space!=null)Record(TouchShape.Cylinder(start,end,radius));
             Basis(axis,out var x,out var y);
             int i=v.Count;
             Add(start,-axis,color,glow);Add(end,axis,color,glow);
@@ -118,6 +143,7 @@ namespace Tempest
         }
         public void Ring(Vector3 center,Vector3 axis,float radius,float tube,int color,bool glow=false,int sides=40)
         {
+            if(space!=null)Record(TouchShape.Ring(center,axis,radius,tube));
             axis.Normalize();Basis(axis,out var x,out var y);
             int steps=tube<.016f?6:9;
             for(int j=0;j<=sides;j++)
@@ -133,6 +159,7 @@ namespace Tempest
         }
         public void Ball(Vector3 center,Vector3 size,int color,bool glow=false)
         {
+            if(space!=null)Record(TouchShape.Ball(center,size*.5f));
             const int count=14,lat=8;
             for(int j=0;j<=count;j++)
             {
@@ -162,12 +189,24 @@ namespace Tempest
             label.color=new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,255);
             return label;
         }
+        internal void Pane(Vector3 position,Vector3 size)
+        {
+            if(space!=null)Record(TouchShape.Box(position,size*.5f,Quaternion.identity));
+        }
+        internal void Globe(float radius)
+        {
+            if(space!=null)Record(TouchShape.Ball(Vector3.zero,Vector3.one*radius));
+        }
+        // The isolated verification player can inspect actual glove vertices
+        // before they are released from CPU memory. Compiled away in builds.
+        partial void InspectVertices(List<Vector3> points);
         public void Finish()
         {
             if(v.Count>0)
             {
                 mesh=new Mesh{name=Root.name+" / shell",indexFormat=v.Count>65500?IndexFormat.UInt32:IndexFormat.UInt16};
                 WorkshopArt.Bake(v,n,c);
+                InspectVertices(v);
                 mesh.SetVertices(v);mesh.SetNormals(n);mesh.SetColors(c);mesh.SetTriangles(indices,0);mesh.UploadMeshData(true);
                 var t=Art.Node(Root,"Finish",Vector3.zero);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -175,6 +214,7 @@ namespace Tempest
                 r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
                 r.lightProbeUsage=LightProbeUsage.Off; r.reflectionProbeUsage=ReflectionProbeUsage.Off;
             }
+            if(solids!=null){space.Add(Root,solids);solids=null;}
             v=null; n=null;c=null;indices=null;
             foreach(var child in children)child.Finish();
         }

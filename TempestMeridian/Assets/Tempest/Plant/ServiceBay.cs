@@ -123,6 +123,9 @@ namespace Tempest
         void BuildPower()
         {
             var f=power;
+            // Keep the staging surface below the lowest spare and shutter.
+            f.Box(WorkBench.Top,WorkBench.Size,Alloy);
+            f.Box(WorkBench.Top-Y*.029f,WorkBench.Size-V(.02f,.015f,.02f),Ink);
             Plate(f,V(-1.095f,1.293f,.007f),.748f,1.261f,Slate,Seal);
             Plate(f,V(-1.095f,2.086f,.005f),.747f,.272f,Blue,Ink);
             f.Label("NÁHRADNÍ DÍLY",V(-1.095f,2.086f,-.05f),.065f,White);
@@ -134,7 +137,7 @@ namespace Tempest
                 f.Box(p+.083f*Z,V(.227f,.241f,.021f),Ink);
                 f.Box(p+V(0,-.128f,.049f),V(.232f,.022f,.14f),Slate);
                 f.Box(p+V(0,-.127f,-.023f),V(.162f,.012f,.008f),colour,true);
-                var part=f.Part("Service part "+id,p);
+                var part=f.Part("Service part "+id,p,id);
                 stock[i]=part.Root;
                 Accessory(part,id,colour);
                 Vector3 socket=Target(id);
@@ -190,18 +193,41 @@ namespace Tempest
                 if(i==5)Stripe(-.085f,.014f,-.121f,-.112f);
                 if(i==3)section.Box(V(-.017f,-.098f,-.018f),V(.326f,.036f,.002f),Amber);
             }
-            var grip=f.Part("Shutter grip",Base(Door));latch=grip.Root;
-            grip.Box(V(0,0,.058f),V(.116f,.211f,.047f),Ink);
-            for(int s=-1;s<=1;s+=2)
-                grip.Rod(V(0,s*.081f,.006f),V(0,s*.081f,.054f),.021f,Alloy,false,10);
-            grip.Rod(-.105f*Y,.105f*Y,.029f,Amber,false,14);
-            grip.Rod(-.059f*Y,.059f*Y,.03f,Gold,false,14);
+            var grip=f.Part("Shutter grip",Base(Door),Door);latch=grip.Root;
+            // Horizontal pull held by two brackets on the lower fold.
+            // Leave space behind the bar for a gloved fingertip.
+            grip.Box(V(0,0,.076f),V(.344f,.095f,.019f),Ink);
+            for(int s=-1;s<2;s+=2)
+            {
+                grip.Rod(V(s*.139f,0,0),V(s*.139f,0,.078f),.021f,Alloy,false,12);
+                grip.Rod(X*(s*.132f),X*(s*.16f),.032f,Seal,false,14);
+                grip.Rod(X*(s*.116f),X*(s*.132f),.031f,Amber,false,14);
+                grip.Rod(V(s*.028f,-.008f,-.031f),V(0,.011f,-.031f),.005f,Ink,true,6);
+            }
+            grip.Rod(-.116f*X,.116f*X,.029f,Gold,false,16);
             Plate(f,V(-.036f,2.132f,.005f),1.11f,.312f,Slate,Ink);
             powerLabel=f.Label("SERVIS",V(-.036f,2.134f,-.051f),.08f,Amber);
             Slats(f,V(-.82f,.484f,.021f),.922f,5);
             Slats(f,V(.28f,.484f,.021f),.88f,5);
             f.Rod(LeadFeed+.20f*Z,LeadFeed,.05f,Steel,false,10);
             Controls(f);
+        }
+
+        internal static Vector3 VisibleLead(RainTrial t)
+        {
+            // A ray drag travels on the socket plane. Bring the pins forward
+            // while crossing the raised cabinet rails, then seat the plug again.
+            var tip=t.Local(Lead);
+            if(t.Moving==Lead)
+            {
+                // Leave room under the plug for the downward bend of the lead.
+                float side=Mathf.Min(tip.x+.565f,.485f-tip.x);
+                float sill=Mathf.Min(tip.y-1.11f,1.845f-tip.y);
+                float edge=tip.x<-.565f ? -side : Mathf.Min(side,sill);
+                float forward=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.235f,.115f,edge));
+                tip.z=Mathf.Min(tip.z,Mathf.Lerp(-.15f,-.5f,forward));
+            }
+            return tip;
         }
 
         static void Accessory(Forge g,int id,int color)
@@ -279,7 +305,7 @@ namespace Tempest
                 f.Box(cut+V(.126f*s,0,.021f),V(.034f,.242f,.052f),Alloy);
                 f.Box(cut+V(s*.084f,0,.028f),V(.027f,.186f,.021f),Red);
             }
-            var rocker=f.Part("Emergency disconnect",cut);breaker=rocker.Root;
+            var rocker=f.Part("Emergency disconnect",cut,Cut);breaker=rocker.Root;
             rocker.Rod(-.132f*X,.132f*X,.037f,Red,false,12);
             rocker.Rod(-.097f*X,.097f*X,.039f,Hot,false,12);
             rocker.Box(V(0,0,-.04f),V(.074f,.013f,.009f),White,true);
@@ -294,7 +320,7 @@ namespace Tempest
                 var q=Quaternion.AngleAxis(-18*i,Z);
                 f.Box(sw+q*Y*.125f+Z*.018f,V(.008f,.035f,.008f),White,true,q);
             }
-            var k=f.Part("Ignition key",sw);key=k.Root;
+            var k=f.Part("Ignition key",sw,Ignition);key=k.Root;
             k.Rod(-.042f*Z,.026f*Z,.063f,Seal,false,16);
             k.Box(-.048f*Z,V(.039f,.173f,.065f),Gold);
             k.Box(V(0,.059f,-.083f),V(.022f,.032f,.009f),PaleKey,true);
@@ -305,7 +331,7 @@ namespace Tempest
             f.Box(light+.11f*Z,V(.201f,.495f,.106f),Ink);
             for(int s=-1;s<=1;s+=2)
                 f.Box(light+V(0,.103f*s,.049f),V(.158f,.043f,.07f),Alloy);
-            var lamp=f.Part("Emergency torch",light);torch=lamp.Root;
+            var lamp=f.Part("Emergency torch",light,Lamp);torch=lamp.Root;
             lamp.Rod(-.188f*Y,.121f*Y,.041f,Gold,false,12);
             lamp.Rod(-.138f*Y,.043f*Y,.043f,Ink,false,12);
             for(int i=0;i<6;i++)
@@ -371,7 +397,10 @@ namespace Tempest
                 Bolt(cover,V(s*.328f,-.037f,-.552f));
             }
             cover.Box(V(0,-.055f,-.538f),V(.247f,.109f,.027f),Ink);
-            cover.Rod(V(-.111f,-.058f,-.571f),V(.111f,-.058f,-.571f),.032f,Amber,false,12);
+            for(int s=-1;s<=1;s+=2)
+                cover.Rod(V(.101f*s,-.058f,-.546f),CrateGrip+X*(.101f*s),.016f,Alloy,false,10);
+            var liftHandle=cover.Part("Lift handle",Vector3.zero,Crate);
+            liftHandle.Rod(CrateGrip-.111f*X,CrateGrip+.111f*X,.032f,Amber,false,12);
             cover.Label("ZVEDNOUT",V(0,-.202f,-.538f),.066f,White);
             Plate(f,V(-.73f,2.216f,.032f),.957f,.227f,Iron,Ink);
             manifest=f.Label("",V(-.73f,2.22f,-.028f),.064f,Amber);
@@ -399,7 +428,7 @@ namespace Tempest
             f.Rod(PatchFeed+.12f*Z,PatchFeed,.053f,Steel,false,12);
             Slats(f,V(1.091f,.832f,-.055f),.498f,6);
             Caution(f,V(.735f,.486f,-.087f),18);
-            var connector=f.Part("Expansion plug",Base(Wire));plug=connector.Root;
+            var connector=f.Part("Expansion plug",Base(Wire),Wire);plug=connector.Root;
             Accessory(connector,Wire,Cyan);
             for(int i=0;i<Career.Modules.Length;++i)
             {
@@ -407,7 +436,7 @@ namespace Tempest
                 f.Box(p+Z*.061f,V(.303f,.243f,.068f),Seal);
                 f.Box(p+Z*.017f,V(.271f,.194f,.031f),Ink);
                 f.Box(p+V(0,-.103f,-.006f),V(.109f,.012f,.026f),Enamels[i]);
-                var unit=f.Part(Career.Modules[i],p);units[i]=unit.Root;
+                var unit=f.Part(Career.Modules[i],p,Unit);units[i]=unit.Root;
                 Module(unit,i);
             }
         }
@@ -416,9 +445,23 @@ namespace Tempest
 
         // A shared plug fits the lift, the installation slot and the store.
         // Each machine stays a single rigid mesh, including its rear contacts.
+        internal static readonly Vector3 CrateGrip=V(0,-.058f,-.626f);
+        internal static readonly Vector3 ModuleGrip=V(0,-.068f,-.161f);
+        // Keep the metal grip under the fingers until release. The spring
+        // then retracts the rest of the lid clear of the delivery.
+        internal static float CrateAngle(float travel)
+        {
+            float arm=CrateGrip.magnitude;
+            return Mathf.Rad2Deg*(Mathf.Asin((CrateGrip.y+travel*Range(Crate))/arm)
+                -Mathf.Asin(CrateGrip.y/arm));
+        }
         internal static void Module(Forge g,int index)
         {
             int c=Enamels[index];
+            for(int s=-1;s<=1;s+=2)
+                g.Rod(V(.095f*s,-.104f,-.079f),ModuleGrip+X*(s*.095f),.014f,Alloy,false,10);
+            g.Rod(ModuleGrip-.107f*X,ModuleGrip+.107f*X,.026f,Seal,false,14);
+            g.Rod(ModuleGrip-.077f*X,ModuleGrip+.077f*X,.027f,c,false,14);
             g.Box(V(0,-.106f,0),V(.424f,.04f,.16f),Iron);
             g.Box(V(0,-.109f,-.082f),V(.382f,.016f,.007f),c);
             g.Box(V(0,-.106f,.081f),V(.257f,.031f,.007f),Ink);
@@ -651,8 +694,13 @@ namespace Tempest
         {
             age+=dt;
             float step=initial?1:dt*3.1f;
-            door=t.GripTravel(Door)>0?t.GripTravel(Door):Mathf.MoveTowards(door,t.PanelOpen?1:0,step);
-            float a=Mathf.SmoothStep(0,84,door);
+            // Track the grip 1:1 while held. After the detent the spring
+            // retracts the last folds, leaving both hands free for repairs.
+            float pulled=t.GripTravel(Door);
+            const float folded=.10452846f; // cos(84 degrees)
+            door=pulled>0 ? pulled*Range(Door)/(.744f*(1-folded)):
+                Mathf.MoveTowards(door,t.PanelOpen?1:0,step);
+            float a=Mathf.Acos(Mathf.Lerp(1,folded,door))*Mathf.Rad2Deg;
             float pitch=.124f*Mathf.Cos(a*Mathf.Deg2Rad);
             float depth=.124f*Mathf.Sin(a*Mathf.Deg2Rad);
             for(int i=0;i<leaves.Length;i++)
@@ -661,7 +709,7 @@ namespace Tempest
                 leaves[i].localRotation=Quaternion.AngleAxis(i%2==0?a:-a,X);
             }
             // The handle sits on the outer folds, not inside the folded shutter.
-            latch.localPosition=V(.38f,1.796f-4*pitch,-.38f-depth);
+            latch.localPosition=V(Base(Door).x,1.796f-6*pitch,Base(Door).z-depth);
             needle.localRotation=Quaternion.AngleAxis(117-234*Mathf.Clamp01(t.Sim.Energy/t.Sim.ChargeMax),Z);
             isolation=t.GripTravel(Cut)>0?t.GripTravel(Cut):Mathf.MoveTowards(isolation,t.Isolated?1:0,step*2.7f);
             breaker.localPosition=Base(Cut)+Y*(isolation*Range(Cut));
@@ -669,20 +717,12 @@ namespace Tempest
             Show(torch,!t.Torch);
             Show(siren,t.Blackout);
             if(t.Blackout)siren.localRotation=Quaternion.AngleAxis(age*169,Y);
-            // A ray drag travels on the socket plane. Bring the pins forward
-            // while crossing the raised cabinet rails, then seat the plug again.
-            var tip=t.Local(Lead);
-            if(t.Moving==Lead)
-            {
-                // Leave room under the plug for the downward bend of the lead.
-                float side=Mathf.Min(tip.x+.565f,.485f-tip.x);
-                float sill=Mathf.Min(tip.y-1.11f,1.845f-tip.y);
-                float edge=tip.x<-.565f ? -side : Mathf.Min(side,sill);
-                float forward=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.235f,.115f,edge));
-                tip.z=Mathf.Min(tip.z,Mathf.Lerp(-.15f,-.5f,forward));
-            }
+            var tip=VisibleLead(t);
             for(int i=0;i<stock.Length;++i)
-                stock[i].localPosition=Accessories[i]==Lead?tip:t.Local(Accessories[i]);
+            {
+                int id=Accessories[i];
+                stock[i].SetLocalPositionAndRotation(id==Lead?tip:t.Local(id),t.PartRotation(id));
+            }
             lead.Draw(LeadFeed,tip-Y*.095f,t.PanelOpen||!t.Sim.Wired,true);
             string message=GeneratorMessage(t);
             if(message!=status)
@@ -698,8 +738,8 @@ namespace Tempest
             lift=pending?Mathf.SmoothStep(0,1,t.Delivery):Mathf.MoveTowards(lift,0,step*.42f);
             platform.localPosition=-Y*(.423f*(1-lift));
             Show(crate,pending);
-            lidAngle=t.GripTravel(Crate)>0?t.GripTravel(Crate):Mathf.MoveTowards(lidAngle,pending&&book.Stowed?1:0,step);
-            lid.localRotation=Quaternion.AngleAxis(Mathf.SmoothStep(0,101,lidAngle),X);
+            lidAngle=t.GripTravel(Crate)>0?CrateAngle(t.GripTravel(Crate)):Mathf.MoveTowards(lidAngle,pending&&book.Stowed?101:0,step*101);
+            lid.localRotation=Quaternion.AngleAxis(lidAngle,X);
             plug.localPosition=t.Local(Wire);
             patch.Draw(PatchFeed,t.Local(Wire)-Y*.095f,true);
             if(book.Order!=lastOrder||previousInstalled!=book.Installed)
@@ -712,6 +752,7 @@ namespace Tempest
                 bool active=pending&&book.Order==i;
                 var unit=units[i];
                 Show(unit,active||book.Has(i));
+                unit.localRotation=active?t.PartRotation(Unit):Quaternion.identity;
                 if(active)
                 {
                     unit.localScale=Vector3.one;
@@ -732,6 +773,7 @@ namespace Tempest
         {
             const int N=22,S=8;
             readonly Vector3[] vertices=new Vector3[(N+1)*S];
+            readonly Vector3[] trail=new Vector3[N+1];
             readonly Vector3[] normals=new Vector3[(N+1)*S];
             readonly Vector2[] ring=new Vector2[S];
             readonly Mesh mesh;
@@ -757,6 +799,7 @@ namespace Tempest
                 mesh.vertices=vertices;mesh.triangles=tri;
                 node.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
                 renderer=node.gameObject.AddComponent<MeshRenderer>();
+                node.GetComponentInParent<Station>()?.Surfaces.AddTube(node,trail,.015f,renderer);
                 renderer.sharedMaterial=Art.Lit(colour.ToString("X6"));
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows=false;
@@ -785,7 +828,7 @@ namespace Tempest
                     float v=i/(float)N;
                     Vector3 p=Vector3.Lerp(from,a,v), q=Vector3.Lerp(a,b,v), r=Vector3.Lerp(b,to,v);
                     Vector3 u=Vector3.Lerp(p,q,v), w=Vector3.Lerp(q,r,v);
-                    Vector3 centre=Vector3.Lerp(u,w,v);
+                    Vector3 centre=Vector3.Lerp(u,w,v);trail[i]=centre;
                     Vector3 tangent=(w-u).normalized;
                     if(tangent.sqrMagnitude<.1f)tangent=Y;
                     if(Mathf.Abs(Vector3.Dot(tangent,axis))>.985f)

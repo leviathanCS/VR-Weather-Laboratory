@@ -102,25 +102,53 @@ namespace Tempest
             if(h.Line){h.Line.localScale=Vector3.zero;h.Tip.localScale=Vector3.zero;}
             return true;
         }
-        void QuickApproach()
+        void QuickApproach(Hand aimHand=null,Ray aim=default)
         {
             if(Calibrating||training==3){Travel(Recommended());return;}
             int next=trial.Next;
-            if(shopHand!=null)return;
+            if(StepWithPart())return;
+            if(shopHand!=null||hands[0].Held>=0||hands[1].Held>=0)return;
+            // A short approach is navigation only. In touch mode it can
+            // position the player without ever pressing the aimed control.
+            bool directed=DirectOnly&&aimHand!=null;
             if(InStore)
             {
                 int target=hands[1].ShopHover>=0?hands[1].ShopHover:hands[0].ShopHover;
-                if(target<0)target=shop>=0?DisplayId:trial.Needed>=0?trial.Needed:1;
+                if(target<0&&directed)target=RayShop(aim,out _);
+                if(trial.AtRest(SalesSample))target=DisplayId;
+                else if(target<0)target=shop>=0?DisplayId:trial.Needed>=0?trial.Needed:1;
                 Travel(6);
-                if(!closeUp)approachShop=target;
+                if(!closeUp||trial.AtRest(SalesSample))approachShop=target;
                 return;
             }
             if(next==Market){VisitShop();return;}
+            if(xr&&next==StopBar&&spot!=3)
+            {
+                Travel(Zone[StopBar]);approach=StopBar;
+                return;
+            }
+            if(spot==5&&(next==RadarTarget||trial.Free&&next<0&&!waitingForMap))
+            {
+                Travel(5);
+                if(!instruments.CloseRadar)approach=RadarTarget;
+                return;
+            }
             if(spot==3){Travel(2);return;}
             if(next>=0&&Zone[next]!=spot) { Travel(Zone[next]);return; }
             if(next<0&&trial.Guided&&trial.Task.Visit){Travel(3);return;}
+            if(xr&&next>=0&&Zone[next]==spot&&
+               (trial.AtRest(next)||closeUp&&GuideSteps&&
+                Mathf.Abs(trial.Point(next).x-Eye.transform.position.x)>.32f))
+            {
+                Travel(spot);approach=next;return;
+            }
             if(closeUp){Travel(spot);return;}
             int id=hands[0].Hot>=0?hands[0].Hot:hands[1].Hot>=0?hands[1].Hot:next;
+            if(directed&&hands[0].Hot<0&&hands[1].Hot<0)
+            {
+                int target=Pick(aimHand,aim,out _,out _,true);
+                if(target>=0)id=target;
+            }
             if(id<0||Zone[id]!=spot){Travel(Recommended());return;}
             Travel(spot);approach=id;
         }
@@ -141,13 +169,15 @@ namespace Tempest
             else if(approach>=0 && Zone[approach]==target)
             {
                 Vector3 p=trial.Point(approach);
-                if(Portable(approach)||approach==Hose)
+                if(Portable(approach)&&!LongReach(approach)||approach==Hose)
                     p=Vector3.Lerp(p,Origin(target)+Rotate(target,Target(approach)),.5f);
                 feet.x=p.x;
                 // Centred between both contacts, within the same aisle bounds as walking.
-                feet.z=Back(target)?-4.34f:-2.20f;
+                feet.z=approach==RadarTarget?-4.04f:Back(target)?-4.34f:-2.20f;
                 closeUp=true;
             }
+            FitReach(target,approach);
+            instruments.SetRadarReach(xr&&target==5&&!blink&&approach==RadarTarget,career.HeightOffset*.08f+reachOffset);
             if(xr)feet.y+=career.HeightOffset*.08f;
             approach=approachShop=-1;
         }

@@ -11,6 +11,12 @@ namespace Tempest.Editor
     {
         public static void Run()
         {
+            var guide=Resources.Load<Texture2D>("WeatherGuide");
+            var song=Resources.Load<AudioClip>("EveningCurrent");
+            Check(guide && guide.width==2048 && guide.height==2048 && F.Events.Length==30,
+                "all thirty illustrations have their full texture");
+            Check(song && song.channels==2 && song.length>106 && song.loadType==AudioClipLoadType.Streaming,
+                "stereo music imported for streaming");
             Check(F.Orders.Length==50 && Areas.Length==50,"50 tasks mapped to radar sites");
             var idle=new RainTrial(true);
             Commission(idle);
@@ -24,7 +30,7 @@ namespace Tempest.Editor
             ServicePractice();
             RepairsDuringDelivery();
             Recoveries();
-            Debug.Log("AtlasChecks passed · physical setup, reload, installation, power, water, four repair drills and live faults.");
+            Debug.Log("AtlasChecks passed · 30 illustrated entries, streamed soundtrack, physical setup, reload, installation, power, water, four repair drills and live faults.");
         }
 
         static void Check(bool ok,string detail)

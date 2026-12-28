@@ -109,19 +109,24 @@ namespace Tempest
 
         void LateUpdate()
         {
-            if(!xr||hands==null)return;
+            if(!xr){PreviewImpact();return;}
+            if(hands==null)return;
             float now=Time.unscaledTime;
             foreach(var hand in hands)hand.AdvanceFeedback(now);
+            if(aligned&&trial!=null&&transition<=0)FinishHands(Mathf.Min(Time.unscaledDeltaTime,.1f));
         }
 
         void OnApplicationFocus(bool focused)
         {
             hapticsSuspended=!focused;
+            if(!focused)firingTrial=null;
             if(!focused && hands!=null)foreach(var hand in hands)hand.CancelFeedback();
         }
 
         void OnDisable()
         {
+            RestorePreview();
+            firingTrial=null;
             if(hands!=null)foreach(var hand in hands)hand.CancelFeedback();
             hapticOutput?.Dispose();
             hapticOutput=null;

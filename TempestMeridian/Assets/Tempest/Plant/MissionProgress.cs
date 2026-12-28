@@ -7,7 +7,21 @@ namespace Tempest
         public int StageIndex {get;private set;}
         public int StageCount=>Task.Stages.Length;
         WeatherStage Step=>Task.Stages[StageIndex];
+        public (int low,int high) DialBand(int id)=>Step.DialBand(id);
         public bool Assisted=>RadarLesson || Guided && Assistance>0;
+        public bool LiveTrim=>Guided&&Step.LiveDial>=0&&ActiveWeather;
+        public bool NeedsTrim=>LiveTrim&&Step.Control(Sim.Live)==Heat+Step.LiveDial&&AimConfirmed;
+        public string TrimMessage=>NeedsTrim?Step.Signal:"";
+        // When an incoming front changes a reading, the hardware stays where
+        // it was left. Its instrument and the watch show the measured output.
+        public int Sensor(int index)=>LiveTrim&&index==Step.LiveDial?Sim.Live[index]:Sim.Dial[index];
+        // An active, explicitly named instrument can regulate the output.
+        // Other dials still stage a new release, just like all earlier jobs.
+        void Trim(int index)
+        {
+            if(!LiveTrim||Step.LiveDial!=index)return;
+            Sim.Live[index]=Sim.Dial[index];
+        }
         public bool Timed=>!Free&&Task.Limit>0;
         public bool AwaitingStop {get;private set;}
 
@@ -18,6 +32,7 @@ namespace Tempest
                 if(Over)return Won?"Mise splněna":"Mise skončila";
                 if(Free)return Brief;
                 if(AwaitingStop)return "Stáhni STOP";
+                if(NeedsTrim)return Step.Name;
                 if(First)return "Závlaha   "+Mathf.FloorToInt(Harvest)+" / "+HarvestTarget+" %";
                 string stage=StageCount>1?(StageIndex+1)+"/"+StageCount+"   ":"";
                 return stage+Step.Name+"   "+Mathf.CeilToInt(Step.Seconds-HoldTime)+" s";
@@ -28,7 +43,8 @@ namespace Tempest
             get
             {
                 int next=Next;
-                if(next==Wheel)return WheelInstruction;
+                if(next==RadarTarget)return RadarInstruction;
+                if(NeedsTrim)return "Za chodu   /   "+Step.Setting(next);
                 if(next==StopBar)return AwaitingStop?"Hotovo   /   Stáhni STOP":"Zastav déšť pákou STOP";
                 if(next>=Heat && next<=Blower || next==Charge)return Step.Setting(next);
                 if(next==Jumper)return "Zapoj kabel cívek";
@@ -68,7 +84,8 @@ namespace Tempest
         {
             if(AwaitingStop)return StopBar;
             if(Needed>=0)return Market;
-            if(!AimConfirmed)return Wheel;
+            if(!AimConfirmed)return RadarTarget;
+            if(NeedsTrim)return Heat+Step.LiveDial;
             if(First && Sim.Applied && (Sim.Live[1]+Sim.Live[2]>176||Sim.RainTime>10))return StopBar;
             if(Step.ProtectDam && Forecast.Has(Sim.ActiveMask,Forecast.Flood))return StopBar;
             if(Sim.Applied && (Sim.Transition>0&&!Sim.Dirty || Step.Meets(Sim.Live,Sim.ActiveMask)))return -1;
@@ -94,7 +111,11 @@ namespace Tempest
                 Value[0]=Step.Thermostat;
                 SetDials();
             }
-            Alert?.Invoke(Objective);
+            if(Step.LiveDial>=0&&ActiveWeather&&Step.FrontValue>=0)
+            {
+                Sim.Live[Step.LiveDial]=Step.FrontValue;
+            }
+            Alert?.Invoke(NeedsTrim?Step.Signal:Objective);
             Sound?.Invoke("success");
         }
         void EvaluateRoute(float dt)

@@ -10,10 +10,10 @@ namespace Tempest
         const string ChartSea="0B2232", ChartSurface="152F42", ChartMuted="BAD3DF",
             ChartGold="FFCA67", ChartBlue="69E9F9", ChartMint="77F1C0";
         Texture2D routeAtlas;
-        RectTransform routeScreen, routeOverview, routeTown, routeList, routeBrief;
-        Text mapTotal, mapCredits, mapCaption, townCaption, townTitle, townTag, townDone, townPlace;
+        RectTransform routeScreen, routeOverview, routeTown;
+        Text mapTotal, mapCredits, mapCaption, townTitle, townDone, townPlace;
         Text missionMessage, missionGoal, missionPrize, missionLimit, launchCaption, lockedMessage;
-        RawImage townImage, townMarker, missionSymbol, launchSymbol;
+        RawImage townImage, launchSymbol;
         (int page,int city,int job,int active,int done,int wallet,int installed,float opened) routeFrame;
 
         sealed class RouteIsland
@@ -25,12 +25,12 @@ namespace Tempest
         sealed class MapRow
         {
             public RawImage weather, clock;
-            public Text title,time;
+            public Text title;
+            public Image stripe;
             public readonly RawImage[] stars=new RawImage[3];
         }
         readonly RouteIsland[] routeIslands=new RouteIsland[10];
         readonly MapRow[] routeRows=new MapRow[Career.PerCity];
-        readonly RawImage[] briefStars=new RawImage[3];
 
         // Coordinates in Verification/RouteChart.svg, measured from the top left.
         static Rect MapUv(float x,float y,float w,float h)=>new Rect(x/1024,(1024-y-h)/1024,w/1024,h/1024);
@@ -91,12 +91,9 @@ namespace Tempest
             Fill(routeScreen,0,-225,1004,2,"36596A");
             routeOverview=Block(routeScreen,0,0,1028,690);
             routeTown=Block(routeScreen,0,0,1028,690);
-            routeList=Block(routeTown,0,0,1028,690);
-            routeBrief=Block(routeTown,0,0,1028,690);
             int previous=buildingLayer;
             BuildOverview();
             BuildTown();
-            BuildRouteBrief();
             buildingLayer=previous;
             routeScreen.gameObject.SetActive(false);
         }
@@ -138,57 +135,46 @@ namespace Tempest
                 node.line=Fill(p,x,y-101,148,5,ChartBlue);
             }
             RouteButton(p,65,-365,-283,234,86,"Nastavení",31);
-            RouteButton(p,125,124,-283,696,86,"",31);
+            RouteButton(p,125,-41,-283,369,86,"Aktuální mise",30);
+            RouteButton(p,214,320,-283,302,86,"Účtenka",31);
             mapCaption=Write(p,125,-283,690,91,29,"",ChartMuted);
         }
 
         void BuildTown()
         {
-            var p=routeTown;
-            Fill(p,-162,6,2,460,"315061");
-            townTag=Write(p,-64,314,478,32,25,"",ChartBlue,true);
-            townTitle=Write(p,-64,274,478,56,43,"",White,true);
-            townDone=Write(p,257,292,139,56,35,"",ChartBlue);
-            townImage=RouteArt(p,-336,45,317,228,IslandUv(0));
-            townMarker=MapIcon(p,-335,-97,39,ChartIcon.Radar,ChartBlue);
-            townPlace=Write(p,-335,-159,294,82,30,"",White);
-            townCaption=Write(p,0,-283,930,92,31,"",ChartMuted);
+            // The five choices stay under the same finger while the objective
+            // changes. Previewing a job never starts its clock or spends money.
             buildingLayer=Region;
-            p=routeList;
+            var p=routeTown;
             RouteButton(p,122,-408,292,164,82,"   Mapa",32);
             MapIcon(p,-461,292,35,ChartIcon.Left,ChartBlue);
+            townImage=RouteArt(p,-250,291,113,81,IslandUv(0));
+            townTitle=Write(p,5,291,372,77,46,"",White,true);
+            townDone=Write(p,259,291,137,65,37,"",ChartMint);
             for(int k=0;k<routeRows.Length;k++)
             {
-                float y=183-89*k;
+                float y=182-89*k;
                 var row=routeRows[k]=new MapRow();
-                row.title=RouteButton(p,40+k,171,y,637,79,"",33);
-                PlaceRouteText(row.title,111,y,374,62,true);
-                row.weather=MapIcon(p,-110,y,43,ChartIcon.Sun,ChartBlue);
-                row.clock=MapIcon(p,332,y,33,ChartIcon.Time,ChartMuted);
-                row.time=Write(p,394,y,82,55,29,"",ChartMuted);
-                for(int s=0;s<3;s++)row.stars[s]=MapIcon(p,338+s*35,y,34,ChartIcon.Star,ChartGold);
-                MapIcon(p,458,y,33,ChartIcon.Right,ChartMuted);
+                row.title=RouteButton(p,40+k,-252,y,482,79,"",33);
+                row.stripe=Fill(p,-488,y,9,57,ChartMint);
+                row.weather=MapIcon(p,-449,y,44,ChartIcon.Sun,ChartBlue);
+                row.clock=MapIcon(p,-53,y,38,ChartIcon.Time,ChartGold);
+                for(int s=0;s<3;s++)row.stars[s]=MapIcon(p,-108+s*34,y,33,ChartIcon.Star,ChartGold);
             }
-        }
-
-        void BuildRouteBrief()
-        {
-            buildingLayer=Brief;
-            var p=routeBrief;
-            RouteButton(p,126,-408,292,164,82,"   Mise",32);
-            MapIcon(p,-461,292,35,ChartIcon.Left,ChartBlue);
-            missionSymbol=MapIcon(p,-97,182,46,ChartIcon.Sun,ChartBlue);
-            Write(p,171,182,452,48,29,"Zpráva od obyvatel",ChartMuted,true);
-            missionMessage=Write(p,174,88,594,136,38,"",White,true);
-            MapIcon(p,-102,-38,41,ChartIcon.Money,ChartGold);
-            missionPrize=Write(p,-5,-38,132,50,32,"",ChartGold,true);
-            MapIcon(p,120,-38,39,ChartIcon.Time,ChartMuted);
-            missionLimit=Write(p,242,-38,171,50,31,"",White,true);
-            for(int s=0;s<3;s++)briefStars[s]=MapIcon(p,362+s*40,-38,37,ChartIcon.Star,ChartGold);
-            launchCaption=RouteButton(p,36,173,-148,598,101,"",38);
-            launchSymbol=MapIcon(p,-57,-148,37,ChartIcon.Play,Ink);
-            lockedMessage=Write(p,173,-148,590,96,32,"",ChartMuted);
-            missionGoal=Write(p,0,-283,931,91,31,"",ChartMuted);
+            Fill(p,253,5,476,433,"102B3C");
+            MapIcon(p,66,169,41,ChartIcon.Site,ChartBlue);
+            townPlace=Write(p,282,169,367,62,39,"",ChartBlue,true);
+            missionMessage=Write(p,255,86,424,105,30,"",ChartMuted,true);
+            Fill(p,251,21,422,2,"315061");
+            missionGoal=Write(p,254,-57,426,132,34,"",White,true);
+            MapIcon(p,68,-166,39,ChartIcon.Money,ChartGold);
+            missionPrize=Write(p,165,-166,139,61,34,"",ChartGold,true);
+            MapIcon(p,266,-166,36,ChartIcon.Time,ChartMuted);
+            missionLimit=Write(p,399,-166,186,61,31,"",White,true);
+            RouteButton(p,213,-252,-283,481,91,"Volná hra",35);
+            launchCaption=RouteButton(p,36,253,-283,475,91,"",36);
+            launchSymbol=MapIcon(p,81,-283,36,ChartIcon.Play,Ink);
+            lockedMessage=Write(p,0,-283,927,89,32,"",ChartMuted);
         }
 
         void ShowRoutes()
@@ -203,17 +189,11 @@ namespace Tempest
             routeFrame=snapshot;
             routeOverview.gameObject.SetActive(page==Home);
             routeTown.gameObject.SetActive(page!=Home);
-            routeList.gameObject.SetActive(page==Region);
-            routeBrief.gameObject.SetActive(page==Brief);
             if(page==Home){DrawOverview();return;}
-            int city=page==Brief?selectedJob/Career.PerCity:chapter;
-            townImage.uvRect=IslandUv(city);
-            townTitle.text=page==Brief?Forecast.Orders[selectedJob].Name:Forecast.Cities[city];
-            townTag.text=page==Brief?Forecast.Cities[city]:"LOKACE  "+(city+1).ToString("00");
-            townDone.text=CompletedIn(city)+" / 5";
-            townCaption.enabled=page==Region;
-            if(page==Region)DrawTown(city);
-            else DrawRouteBrief(city);
+            townImage.uvRect=IslandUv(chapter);
+            townTitle.text=Forecast.Cities[chapter];
+            townDone.text=CompletedIn(chapter)+" / 5";
+            DrawTown(chapter);
         }
 
         void DrawOverview()
@@ -226,7 +206,7 @@ namespace Tempest
                 var node=routeIslands[i];
                 int complete=CompletedIn(i);
                 bool locked=!Playable(i*Career.PerCity);
-                node.count.text=complete+" / 5";
+                node.count.text=locked?"":complete+" / 5";
                 node.count.color=Hue(locked?ChartMuted:complete==5?ChartMint:ChartBlue);
                 node.line.enabled=!locked&&complete<5;
                 node.land.color=Hue("FFFFFF",locked?.76f:1);
@@ -241,55 +221,53 @@ namespace Tempest
                 node.next.uvRect=arc;
             }
             mapCaption.enabled=!InProgress;
-            if(InProgress)ChangeLabel(125,"Aktuální mise   /   "+trial.Task.Name);
+            PlaceRouteText(mapCaption,career.HasReceipt?-42:125,-283,career.HasReceipt?356:690,91);
+            if(InProgress)ChangeLabel(125,"Aktuální mise");
+            else if(career.HasReceipt)mapCaption.text=career.StarsCount==50?"Vše splněno":CompletedIn(next)+" z 5   /   "+Forecast.Cities[next];
             else mapCaption.text=career.StarsCount==50?"Všech 50 misí je splněno.":next>=9?
-                "Poslední město je otevřené.":"Další město se otevře po splnění všech pěti misí.";
+                "Poslední město je otevřené.":"5 misí odemkne další město.";
         }
 
         void DrawTown(int city)
         {
-            bool locked=!Playable(city*Career.PerCity);
-            townMarker.uvRect=IconUv(locked?ChartIcon.Lock:ChartIcon.Radar);
-            townPlace.text=locked?"Náhled misí":city==0?"Radar s nápovědou":"Ruční zaměření";
-            townCaption.text=locked?UnlockMessage(city):CompletedIn(city)==5?
-                "Všechny mise splněny":"Mise můžeš plnit v libovolném pořadí.";
+            ChangeLabel(213,trial.Playground&&level==city?"Zpět do volné hry":"Volná hra");
             for(int k=0;k<routeRows.Length;k++)
             {
                 var row=routeRows[k];
                 int job=city*Career.PerCity+k;
                 var task=Forecast.Orders[job];
                 row.title.text=task.Name;
+                row.stripe.enabled=selectedJob==job;
+                int width=career.Stars[job]>0?282:task.Limit>0?324:377;
+                PlaceRouteText(row.title,-409+width*.5f,182-k*89,width,68,true);
                 WeatherIcon(row.weather,task.Icon);
                 int rating=career.Stars[job];
                 for(int s=0;s<3;s++)row.stars[s].enabled=s<rating;
-                row.clock.enabled=row.time.enabled=task.Limit>0&&rating==0;
-                if(row.time.enabled)row.time.text=Clock(task.Limit);
+                row.clock.enabled=task.Limit>0&&rating==0;
+
             }
+            DrawSelection(city);
         }
 
-        static string UnlockMessage(int city)=>city>0?"Nejdřív splň všech pět misí v lokalitě "+Forecast.Cities[city-1]+".":"Dokonči úvod stanice.";
-        void DrawRouteBrief(int city)
+        static string UnlockMessage(int city)=>city>0?"Odemkneš splněním pěti misí v lokalitě "+Forecast.Cities[city-1]+".":"Dokonči úvod stanice.";
+        void DrawSelection(int city)
         {
-            int job=selectedJob;
-            var task=Forecast.Orders[job];
-            int stars=career.Stars[job];
-            bool open=Playable(job);
-            townMarker.uvRect=IconUv(ChartIcon.Site);
+            var task=Forecast.Orders[selectedJob];
+            int stars=career.Stars[selectedJob];
+            bool open=Playable(selectedJob);
             townPlace.text=Front.Places[city][task.Site];
             missionMessage.text="„"+task.Message+"“";
-            missionPrize.text=RewardFor(job)+" kr.";
+            missionPrize.text=RewardFor(selectedJob)+" kr.";
             missionLimit.text=task.Limit>0?Clock(task.Limit):"Bez limitu";
-            WeatherIcon(missionSymbol,task.Icon);
-            for(int s=0;s<3;s++)briefStars[s].enabled=s<stars;
             lockedMessage.enabled=!open;
             lockedMessage.text=open?"":UnlockMessage(city);
             launchSymbol.enabled=open;
-            launchCaption.text=Playing(job)?"Pokračovat":stars>0?"Zopakovat misi":"Spustit misi";
+            launchCaption.text=Playing(selectedJob)?"Pokračovat":stars>0?"Zopakovat":"Spustit misi";
             int module=task.Module;
             if(module==5&&!career.Has(3))module=3;
             bool need=open&&module>=0&&!career.Has(module);
-            missionGoal.text=need?"V dílně zapoj modul "+Career.Modules[module]+".":task.Goal;
-            missionGoal.color=Hue(need?ChartGold:ChartMuted);
+            missionGoal.text=need?"Zapoj modul "+Career.Modules[module]+".":Playing(selectedJob)?trial.Objective:task.Goal;
+            missionGoal.color=Hue(need?ChartGold:White);
         }
 
         bool RouteStyle(Key k,bool hover)
@@ -303,12 +281,12 @@ namespace Tempest
                 k.text.color=Hue(hover||Playable(city*Career.PerCity)?White:ChartMuted);
                 return true;
             }
-            if(page==Brief&&k.id==36)
+            if(page==Region&&k.id==36)
             {
                 k.bg.color=Hue(hover?White:ChartBlue);k.text.color=Hue(Ink);
                 return true;
             }
-            bool active=page==Home&&k.id==125||page==Region&&k.id>=40&&k.id<45&&Playing(chapter*Career.PerCity+k.id-40);
+            bool active=page==Home&&k.id==125||page==Region&&k.id>=40&&k.id<45&&selectedJob==chapter*Career.PerCity+k.id-40;
             k.bg.color=Hue(hover?"2C657C":active?"165A65":page==Region&&k.id>=40&&k.id<45?ChartSurface:"244458");
             k.text.color=Hue(hover?White:active?ChartMint:White);
             return true;

@@ -4,14 +4,14 @@ using UnityEngine.UI;
 namespace Tempest
 {
     // Weighted twin-rail weather release and high-voltage contactor.
-    sealed class Outlet : MonoBehaviour
+    sealed partial class Outlet : MonoBehaviour
     {
         const int Ink=0x102132, Navy=0x23384A, Rubber=0x091923, Light=0xB6CFD6, Alloy=0x667F91,
             Copper=0xD47839, Yellow=0xFFB32C, Acid=0x7DF8CF, Cyan=0x60DEFF, Red=0xFC5022;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         Forge f;
-        Transform grip,pin,enabledLight, bolt;
+        Transform grip,pin,enabledLight,bolt,coilPlate;
         readonly Transform[] arms=new Transform[2];
         Text display,charge;
         int previous=-1,mask=-1;
@@ -27,6 +27,7 @@ namespace Tempest
             f.Box(V(0,1.08f,.1f),V(.62f,.60f,.32f),Navy);
             f.Box(V(0,1.13f,-.07f),V(.46f,.48f,.025f),Rubber);
             f.Box(V(0,1.12f,-.09f),V(.36f,.42f,.018f),Ink);
+            var chevrons=f.Part("Pull direction",Vector3.zero,SurfaceId.None);pullMark=chevrons.Root;
             for(int j=0;j<2;j++)
             {
                 int s=j*2-1;
@@ -42,17 +43,18 @@ namespace Tempest
                 a.Box(Y*.49f+X*(.030f*s),V(.01f,.75f,.036f),Copper);
                 arms[j]=a.Root;
                 for(int i=0;i<2;i++)
-                    f.Box(V(.036f*s,1.16f-i*.099f,-.105f),V(.102f,.033f,.02f),Acid,true,Quaternion.Euler(0,0,s*36));
+                    chevrons.Box(V(.036f*s,1.16f-i*.099f,-.137f),V(.102f,.033f,.02f),Acid,true,Quaternion.Euler(0,0,s*36));
             }
-            var cross=f.Part("Throw bar",Vector3.zero);grip=cross.Root;
-            cross.Rod(X*-.304f,X*.304f,.049f,Rubber);
-            cross.Rod(X*-.21f,X*.21f,.065f,Red);
-            for(int i=-5;i<=5;i++)cross.Ring(X*i*.032f,X,.064f,.004f,0xBC3616,false,20);
+            var cross=f.Part("Throw bar",Vector3.zero,RainTrial.Release);grip=cross.Root;
+            cross.Rod(X*-.304f,X*.304f,.028f,Rubber);
+            cross.Rod(X*-.21f,X*.21f,.033f,Red);
+            for(int i=-5;i<=5;i++)cross.Ring(X*i*.032f,X,.0328f,.0022f,0xBC3616,false,20);
+            var ends=cross.Part("End collars",Vector3.zero,SurfaceId.Solid);
             for(int i=-1;i<=1;i+=2)
             {
-                cross.Rod(X*i*.21f,X*i*.261f,.073f,Light);
-                cross.Rod(X*i*.261f,X*i*.293f,.062f,Ink);
-                cross.Ring(X*i*.222f,X,.074f,.006f,Yellow,true,24);
+                ends.Rod(X*i*.203f,X*i*.261f,.055f,Light);
+                ends.Rod(X*i*.261f,X*i*.293f,.049f,Ink);
+                ends.Ring(X*i*.222f,X,.055f,.005f,Yellow,true,24);
             }
             // Telemetry is intentionally restricted to a single status line.
             f.Rod(V(-.68f,.21f,.1f),V(-.68f,1.19f,.1f),.094f,Alloy);
@@ -63,6 +65,8 @@ namespace Tempest
             var lamp=f.Part("Pressure",V(0,1.397f,.14f));enabledLight=lamp.Root;
             lamp.Box(Vector3.zero,V(.5f,.024f,.067f),Acid,true);
             var baseP=V(.67f,0,.09f);
+            f.Rod(baseP,baseP+Y*.224f,.16f,Navy);
+            f.Box(V(.67f,.055f,.086f),V(.453f,.11f,.436f),Alloy);
             f.Rod(baseP+Y*.20f,baseP+Y*1.39f,.125f,Navy);
             for(int i=0;i<10;i++)
                 f.Ring(baseP+Y*(.27f+i*.056f),Y,.13f,.021f,Copper,false,24);
@@ -70,11 +74,24 @@ namespace Tempest
             f.Box(V(.67f,1.17f,-.086f),V(.32f,.624f,.047f),Ink);
             f.Box(V(.67f,1.19f,-.116f),V(.06f,.43f,.01f),Rubber);
             for(int i=0;i<=10;i++) f.Box(V(.57f,1.02f+.035f*i,-.12f),V(i%5==0?.08f:.047f,.009f,.01f),Light);
-            var toggle=f.Part("Charge",Vector3.zero);pin=toggle.Root;
+            var toggle=f.Part("Charge",Vector3.zero,RainTrial.Charge);pin=toggle.Root;
             toggle.Rod(X*-.129f,X*.129f,.045f,Yellow);
             toggle.Ring(X*-.105f,X,.045f,.006f,Ink);toggle.Ring(X*.105f,X,.045f,.006f,Ink);
             var coil=f.Part("Coil",Vector3.zero);bolt=coil.Root;
             coil.Rod(V(.775f,1.02f,-.123f),V(.775f,1.37f,-.123f),.012f,Cyan,true);
+            // Close the inactive lightning module so the missing handle
+            // cannot be mistaken for a second interlock on the main lever.
+            var cover=f.Part("Lightning module blank",V(.67f,1.19f,-.138f));
+            coilPlate=cover.Root;
+            cover.Box(Vector3.zero,V(.263f,.462f,.026f),Navy);
+            for(int i=0;i<3;i++)
+                cover.Box(V(0,.172f-i*.024f,-.014f),V(.188f,.012f,.004f),Rubber);
+            cover.Ring(V(0,.032f,-.022f),Z,.046f,.012f,Alloy,false,18);
+            cover.Box(V(0,-.021f,-.03f),V(.142f,.098f,.031f),Alloy);
+            cover.Rod(V(0,-.011f,-.046f),V(0,-.011f,-.049f),.016f,Ink,false,12);
+            cover.Box(V(0,-.033f,-.048f),V(.015f,.034f,.003f),Ink);
+            for(int i=-2;i<=2;i++)
+                cover.Box(V(i*.039f,-.164f,-.016f),V(.019f,.044f,.006f),Alloy,false,Quaternion.Euler(0,0,-29));
             charge=f.Label("",V(.67f,.924f,-.127f),.039f,Yellow);
             // Inspection plates, recessed fasteners, insulating sleeves and cable glands.
             for(int s=-1;s<=1;s+=2)
@@ -104,10 +121,12 @@ namespace Tempest
             f.Rod(V(-.68f,.945f,.1f),V(-.68f,.98f,.1f),.098f,Yellow);
             f.Rod(V(.36f,.56f,.0f),V(.66f,.56f,.0f),.037f,Rubber);
             f.Rod(V(.37f,.56f,.0f),V(.437f,.56f,.0f),.052f,Alloy,false,8);
+            BuildDynamo();
             f.Finish();
         }
-        public void Draw(RainTrial t)
+        public void Draw(RainTrial t,float dt)
         {
+            DriveDynamo(t,dt);
             grip.localPosition=t.Local(RainTrial.Release);
             foreach(var arm in arms)
             {
@@ -115,13 +134,14 @@ namespace Tempest
                 arm.localRotation=Quaternion.FromToRotation(Y,v);
                 arm.localScale=V(1,v.magnitude,1);
             }
-            pin.localPosition=t.Local(RainTrial.Charge);pin.gameObject.SetActive(t.Upgrade(3));
-            enabledLight.gameObject.SetActive(t.Next==RainTrial.Release || t.Upgrade(3) || t.Sim.Applied);
-            bolt.gameObject.SetActive(t.Value[4]>.49f);
-            int pct=!t.Upgrade(3)?-2:t.Sim.Dial[4];
-            if(pct!=previous){ charge.text=!t.Upgrade(3)?"ZÁMEK":"NÁBOJ   "+pct+" %";previous=pct; }
-            int next=t.Sim.Applied?t.Sim.ActiveMask:-2;
-            if(mask!=next){ display.text=next==-2?"Klid":Forecast.Dominant(next); mask=next; }
+            pin.localPosition=t.Local(RainTrial.Charge);if(pin.gameObject.activeSelf!=t.Upgrade(3))pin.gameObject.SetActive(t.Upgrade(3));
+            enabledLight.gameObject.SetActive(!t.Down && (t.Next==RainTrial.Release || t.Sim.Applied));
+            if(coilPlate.gameObject.activeSelf==t.Upgrade(3))coilPlate.gameObject.SetActive(!t.Upgrade(3));
+            bolt.gameObject.SetActive(t.Coil&&t.Value[4]>.49f);
+            int pct=!t.Upgrade(3)?-2:!t.Coil?-3:t.Sim.Dial[4];
+            if(pct!=previous){charge.text=pct==-2?"BLESKY":pct==-3?"PŘIPOJ KABEL":"NÁBOJ   "+pct+" %";previous=pct;}
+            int next=!t.Sim.Applied?-2:t.Sim.Transition>0?-3:t.Sim.ActiveMask;
+            if(mask!=next){ display.text=next==-2?"Klid":next==-3?"Náběh":Forecast.Dominant(next); mask=next; }
         }
         void OnDestroy()=>f?.Dispose();
     }

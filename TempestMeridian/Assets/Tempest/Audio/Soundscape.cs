@@ -14,6 +14,14 @@ namespace Tempest
         readonly List<AudioSource> speakers = new List<AudioSource>();
         readonly ConcurrentQueue<KeyValuePair<string, float[]>> ready = new ConcurrentQueue<KeyValuePair<string, float[]>>();
         readonly System.Random random = new System.Random(771);
+        AudioSource music;
+        float musicGain;
+        public void SetMusic(int level)
+        {
+            musicGain=level==2?0f:level==1?.36f:.185f;
+            if(musicGain==0)music.volume=0;
+        }
+
         AudioSource streets, track, drizzle, breeze, flakes, river, storm, funnel;
         AudioSource birds, bell, sky, horn, switches, signal, motor, starter, contactor;
         AudioSource steps, plumbing, linkage, flow;
@@ -42,6 +50,14 @@ namespace Tempest
                 }
             }, token);
 
+            // One streamed stereo bed across all rooms. Keep heavy weather and
+            // mechanical alarms in the foreground without restarting on travel.
+            music = Speaker("Evening Current");
+            music.volume = 0;
+            music.loop = true;
+            music.priority = 90;
+            music.clip = Resources.Load<AudioClip>("EveningCurrent");
+            if(music.clip)music.Play();
             switches = Speaker("Switches");
             signal = Speaker("Chimes");
             contactor = Speaker("Power relays");
@@ -156,6 +172,8 @@ namespace Tempest
             float calm = (1f - .8f * rough) * (1f - .55f * snow);
             float headroom = 1f / Mathf.Sqrt(Mathf.Max(1f, rain * rain + wind * wind + .6f * snow * snow +
                                                          .7f * thunder * thunder + flood * flood + tornado * tornado));
+            float musicMix = musicGain * (1f - .55f * Mathf.Max(rough, wind * .55f));
+            Mix(music, musicMix, 1f - Mathf.Exp(-1.65f * Time.unscaledDeltaTime));
             Mix(streets, StreetAmount * calm * outside, fade);
             Mix(track, TrainAmount * (.4f + .6f * calm) * outside, fade);
             Mix(breeze, .56f * wind * headroom, fade);
@@ -171,7 +189,7 @@ namespace Tempest
             motor.pitch = .54f + .72f * shaft - .11f * burst;
             Mix(manifold,(.123f*pressure+.19f*burst),fade);
             manifold.pitch=.76f+.24f*pressure+.27f*burst;
-            if(discharge.isPlaying) Mix(discharge,.429f,fade);
+            if(discharge.isPlaying) Mix(discharge,.52f,fade);
             breeze.pitch = .8f + .36f * wind;
             drizzle.pitch = .92f + .16f * rain;
             funnel.pitch = .78f + .34f * tornado;
@@ -215,6 +233,24 @@ namespace Tempest
             AudioSource source=cue=="door"||cue=="shutters"?door:vent;
             source.transform.position=position;
             Shot(source,cue,source==door?.25f:.19f,Range(.94f,1.05f));
+        }
+
+        bool dischargePaused;
+        public void FollowRelease(bool live,bool hold)
+        {
+            if(!live)
+            {
+                if(dischargePaused || discharge.isPlaying)discharge.Stop();
+                dischargePaused=false;
+            }
+            else if(hold && !dischargePaused && discharge.isPlaying)
+            {
+                discharge.Pause();dischargePaused=true;
+            }
+            else if(!hold && dischargePaused)
+            {
+                discharge.UnPause();dischargePaused=false;
+            }
         }
 
         public void Play(string cue)
@@ -264,8 +300,9 @@ namespace Tempest
                 case "generator":
                     Shot(starter, cue, .40f, 1f);
                     break;
+                case "fastRelease":
                 case "activate":
-                    Shot(discharge,cue,.429f,1f);
+                    dischargePaused=false;Shot(discharge,cue,.52f,1f);
                     break;
                 case "plug": case "fault":
                     Shot(contactor, cue, cue == "fault" ? .27f : .34f, 1f);

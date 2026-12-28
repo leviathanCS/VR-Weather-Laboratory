@@ -11,14 +11,22 @@ namespace Tempest
         float changeTime;
         Transform casing,routeLed;
         bool holdPad;
+        int padSide;
+        Quaternion padBasis,padWrist,padFacing;
+        Vector3 padOrigin,grabOffset;
+        float padScale,padHelpUntil;
+        bool padAway;
+        Text padHelp;
         CanvasGroup screenFade;
         void MakeLauncher()
         {
             screenFade=menu.gameObject.AddComponent<CanvasGroup>();
+            padHelp=Write(menu,0,-370,836,38,27,"",ChartMint);
+            padHelp.enabled=false;
         }
         void BuildShell()
         {
-            var f=guideParts.Part("Meridian M7",Vector3.zero);casing=f.Root;
+            var f=guideParts.Part("Meridian M7",Vector3.zero,SurfaceId.Screen);casing=f.Root;
             Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
             // The UI sits at z=0. Space all four front faces in depth so the glass
             // stays clear at a distance and when viewed obliquely in either eye.
@@ -29,6 +37,17 @@ namespace Tempest
             for(int s=-1;s<=1;s+=2)
             {
                 f.Box(V(572*s,0,24),V(51,695,78),0x111D26);
+                // Stand-off rails leave enough room for the four fingers to
+                // curl behind the grip without crossing the screen housing.
+                for(int end=-1;end<=1;end+=2)
+                {
+                    float y=-107+end*172;
+                    f.Rod(V(585*s,y,16),V(707*s,y,16),19,0x405766,false,10);
+                    f.Rod(V(707*s,y-15,16),V(707*s,y+15,16),36,s<0?0x30978D:0xDF7839,false,12);
+                }
+                f.Rod(V(707*s,-279,16),V(707*s,65,16),33,0x152330,false,14);
+                for(int n=-3;n<=3;n++)
+                    f.Rod(V(707*s,n*32-112,16),V(707*s,n*32-102,16),35,0x364B5C,false,14);
                 for(int i=0;i<8;i++)f.Box(V(574*s,(i-3.5f)*26,0),V(38,10,39),0x354858);
                 for(int j=-1;j<2;j+=2)
                 {
@@ -56,11 +75,15 @@ namespace Tempest
         }
         void PadFrame()
         {
+            ReceiptSlide();PlaceTrainer();
             float now=Time.unscaledTime;
             if(paused)
             {
-                casing.SetPositionAndRotation(hud.position,hud.rotation);
-                casing.localScale=hud.lossyScale;
+                SyncTablet();
+                bool help=xr&&!ControllerLessonActive&&!ReceiptBusy&&(holdPad||now<padHelpUntil);
+                if(padHelp.enabled!=help)padHelp.enabled=help;
+                if(help)padHelp.text=holdPad?"Pusť madlo pro připnutí":
+                    (career.LeftHand?"X":"A")+"   Přiblížit      •      B / Y   Zavřít";
                 screenFade.alpha=.82f+.18f*Mathf.SmoothStep(0,1,(now-changeTime)*10);
             }
             else
@@ -70,53 +93,143 @@ namespace Tempest
             }
             routeLed.gameObject.SetActive(career.Started && !trial.Guided);
         }
-        void FollowPad(Hand h)
+        // Save the actual rail, rather than assigning a rail based on which
+        // hand touched it. A regrip must not teleport the reading surface.
+        void TakeTablet(Hand h,bool fromDock)
         {
+            float x=casing.InverseTransformPoint(h.Palm).x;
+            padSide=Mathf.Abs(x)>333?(x<0?-1:1):(h==hands[0]?-1:1);
+            padHand=h;holdPad=true;
+            h.Down=true;h.Button=-1;h.Contact=h.ScreenReady=false;
+            padWrist=h.RawRotation;
+            padBasis=hud.rotation;
+            padScale=fromDock?.000362f:hud.lossyScale.x;
+            padAway=!fromDock;
+            padOrigin=Eye.transform.position;
+            // Keep the exact viewing angle on re-grip, including a deliberate
+            // roll. Only a new displacement should tilt the screen towards us.
+            Vector3 sight=hud.position-padOrigin;
+            padFacing=fromDock||sight.sqrMagnitude<=.04f?Quaternion.identity:
+                Quaternion.Inverse(Quaternion.LookRotation(sight,Vector3.up))*padBasis;
+            if(fromDock)
+            {
+                var rail=new Vector3(padSide*707,-107,16)*padScale;
+                var wrap=Quaternion.LookRotation(Vector3.forward,padSide*Vector3.right)*Quaternion.Euler(-22,0,0);
+                grabOffset=rail+wrap*new Vector3(0,.046f,-.0275f);
+            }
+            else grabOffset=Quaternion.Inverse(padBasis)*(h.Palm-hud.position);
+            h.Pulse(.29f,.036f);
+            FollowPad(h,true);
+        }
+        void FollowPad(Hand h,bool pickup=false)
+        {
+            // Centre around the grasp, not the headset. Keep the display level,
+            // while allowing a little wrist tilt. Do not copy head jitter to text.
             Vector3 eye=Eye.transform.position;
-            var z=h.Palm-eye;
-            if(z.sqrMagnitude<.008f)return;
-            var q=Quaternion.LookRotation(z,Vector3.up);
-            var pos=h.Palm+q*new Vector3(h==hands[0]?.202f:-.202f,.045f,.021f);
-            var delta=pos-eye;
-            pos=eye+delta.normalized*Mathf.Clamp(delta.magnitude,.34f,.76f);
-            // Soften tracking jitter when reading. A pickup, re-centre or large
-            // hand movement must still place the screen immediately.
-            if((pos-hud.position).sqrMagnitude<.0016f)
-                pos=Vector3.Lerp(hud.position,pos,1-Mathf.Exp(-46*Time.unscaledDeltaTime));
-            hud.SetPositionAndRotation(pos,Quaternion.LookRotation(pos-eye,Vector3.up));
-            hud.localScale=Vector3.one*.000377f;
+            Vector3 palm=h.Palm;
+            padAway|=(palm-trial.Point(Pad)).sqrMagnitude>.23f*.23f;
+            Quaternion relative=Quaternion.Inverse(padBasis)*h.RawRotation*Quaternion.Inverse(padWrist)*padBasis;
+            Vector3 turn=relative.eulerAngles;
+            float Tilt(float angle,float cap)=>Mathf.Clamp(Mathf.DeltaAngle(0,angle)*.42f,-cap,cap);
+            var tilt=Quaternion.Euler(Tilt(turn.x,16),Tilt(turn.y,18),Tilt(turn.z,12));
+            var q=padBasis*tilt;
+            var centre=palm-q*grabOffset;
+            Vector3 toRead=centre-padOrigin;
+            if(toRead.sqrMagnitude>.04f)
+            {
+                var level=Quaternion.LookRotation(toRead,Vector3.up)*padFacing;
+                q=Quaternion.RotateTowards(q,level,Mathf.Min(17,Quaternion.Angle(q,level)*.42f));
+            }
+            centre=palm-q*grabOffset;
+            Vector3 delta=centre-eye;
+            if(delta.sqrMagnitude<.0004f)delta=hud.forward*.35f;
+            centre=eye+delta.normalized*Mathf.Clamp(delta.magnitude,.335f,.755f);
+            float motion=(centre-hud.position).sqrMagnitude;
+            float responsiveness=Mathf.Lerp(27,95,Mathf.InverseLerp(.000004f,.0009f,motion));
+            float blend=pickup||motion>.02f?1:1-Mathf.Exp(-responsiveness*Mathf.Clamp(Time.unscaledDeltaTime,.006f,.045f));
+            hud.SetPositionAndRotation(Vector3.Lerp(hud.position,centre,blend),Quaternion.Slerp(hud.rotation,q,blend));
+            hud.localScale=Vector3.one*padScale;
+            SyncTablet();
+        }
+        void SyncTablet()
+        {
+            casing.SetPositionAndRotation(hud.position,hud.rotation);
+            casing.localScale=hud.lossyScale;
+        }
+        void PinTablet()
+        {
+            if(padHand!=null)
+            {
+                padHand.Button=-1;
+                padHand.Contact=padHand.ScreenReady=false;
+                padHand.Pulse(.18f,.035f);
+            }
+            padHand=null;holdPad=false;
+            padHelpUntil=Time.unscaledTime+3.4f;
+            foreach(var h in hands){h.ScreenReady=false;h.Contact=false;h.Button=-1;}
+            refresh=0;
+        }
+        void RecallTablet()
+        {
+            if(!xr||!paused||ReceiptBusy||ControllerLessonActive)return;
+            if(padHand!=null)padHand.WaitRelease=true;
+            PinTablet();
+            FitGuide();SyncTablet();
         }
         // One press per approach, with a larger release plane to tolerate hand jitter.
         bool TouchScreen(Hand h,float grip,float trigger)
         {
-            if(!paused){h.Contact=false;return false;}
+            if(!paused){h.Contact=h.ScreenReady=false;return false;}
+            if(ReceiptBusy)
+            {
+                h.Contact=h.ScreenReady=false;h.Button=-1;
+                h.Down=grip>.29f||trigger>.29f;
+                h.Line.localScale=h.Tip.localScale=Vector3.zero;
+                return true;
+            }
             if(h==padHand)
             {
-                FollowPad(h);
                 h.Line.localScale=h.Tip.localScale=Vector3.zero;
                 h.Button=-1;
                 h.Down=grip>.24f||trigger>.24f;
-                if(!holdPad&&grip>.6f)holdPad=true;
-                if(holdPad&&grip<.24f&&trigger<.24f){OpenPage(-1);h.Pulse(.17f);}
+                if(grip<.24f)
+                {
+                    bool dock=padAway&&spot==2&&(h.Palm-trial.Point(Pad)).sqrMagnitude<.117f*.117f;
+                    PinTablet();
+                    if(dock)OpenPage(-1);
+                }
+                else FollowPad(h);
                 return true;
             }
             var p=hud.InverseTransformPoint(h.Palm);
-            if(grip>.55f&&!h.Down&&padHand==null&&Mathf.Abs(p.z)<270&&Mathf.Abs(p.y)<419&&Mathf.Abs(p.x)>480&&Mathf.Abs(p.x)<730)
+            if(grip>.55f&&!h.Down&&padHand==null&&h.Reaches(SurfaceId.Screen)&&Mathf.Abs(p.z)<410&&Mathf.Abs(p.y)<419&&Mathf.Abs(p.x)>478&&Mathf.Abs(p.x)<872)
             {
-                padHand=h;h.Down=true;holdPad=true;h.Pulse(.3f);FollowPad(h);return true;
+                TakeTablet(h,false);return true;
             }
-            Vector3 index=h.Glove.Point;
+            // The screen is rigid. Measure the attempted stroke against the
+            // tracked tip but require the visible index to meet the same glass.
+            var index=h.RawIndex;
             p=hud.InverseTransformPoint(index);
             float dz=p.z*hud.lossyScale.z;
-            if(dz<-.032f||Mathf.Abs(p.x)>622||Mathf.Abs(p.y)>420){h.Contact=false;return false;}
-            if(dz>.055f||dz<-.006f)return h.Contact;
-            // Do not fire a second command when a ray click crosses the same key.
-            if(h.Down&&!h.Contact)return false;
-            var tap=new Ray(index-hud.forward*.09f,hud.forward);
-            h.Button=FindButton(tap,out _);
+            bool inside=Mathf.Abs(p.x)<=622&&Mathf.Abs(p.y)<=420;
+            if(!inside||dz<-.024f)
+            {
+                h.Contact=false;
+                h.ScreenReady=inside&&dz>=-.42f&&dz<-.024f;
+                return false;
+            }
+            if(h.Contact)return true;
+            if(h.Down||grip>.48f||trigger>.34f||!h.ScreenReady)return false;
+            var tap=new Ray(index-hud.forward*.13f,hud.forward);
+            int key=FindButton(tap,out _);
+            bool rim=key==17||key==5;
+            if(dz<-.019f&&!rim)return false;
+            bool stroke=dz>=(rim?-.008f:.003f);
+            h.Button=key;
             h.Line.localScale=h.Tip.localScale=Vector3.zero;
-            if(!h.Contact&&h.Button>=0){h.Pulse(.22f);sounds.Play("press");Choose(h.Button);}
-            h.Contact=true;h.Down=trigger>.45f||grip>.5f;
+            if(!stroke||dz>.092f||!h.Pushes(SurfaceId.Screen,.008f))return true;
+            h.ScreenReady=false;h.Contact=true;
+            if(key>=0){h.Pulse(.23f,.034f);sounds.Play("press");Choose(key);}
             return true;
         }
     }

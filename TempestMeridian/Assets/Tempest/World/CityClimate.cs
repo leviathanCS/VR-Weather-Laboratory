@@ -14,7 +14,7 @@ namespace Tempest
         readonly Transform[] turbines = new Transform[2];
         Mesh orchard;
         Vector3[] basePose, bentPose;
-        int[] treeEnds;
+        int[] treeEnds,treeSource;
         Vector4[] lastBend;
         Transform lake, floatGauge, growing, furrows, festival;
         float lakeLevel = .22f, floodLevel = .22f, flow, bendClock;
@@ -54,10 +54,15 @@ namespace Tempest
             wilt=Mathf.Clamp01(wilt);
             float vitality = Mathf.Clamp01(.74f+.26f*wetness-.67f*wilt-.39f*snowCover);
             if(growing)growing.localScale = V(1,.27f+.88f*vitality,1);
-            if(furrows)Show(furrows,reserve>=.4f || rain>.15f);
+            if(furrows)Show(furrows,reserve>=.4f || wetness>.2f || (front!=null && front.RainAt(-1.9f,3.05f)>.15f));
             if(furrows)furrows.localPosition = Y*(Ground+.009f+wetness*.032f);
             int step = season*4096 + Mathf.RoundToInt(wilt*40)*64+Mathf.RoundToInt(wetness*40);
-            if (step==previousClimate) return;
+            bool ripened=city==0&&plots[0]&&Ripen();
+            if (step==previousClimate)
+            {
+                if(ripened)swatches.Apply(false,false);
+                return;
+            }
             previousClimate = step;
             ChangeLeaf(Scrub,0x82be53,0xce9352,wetness,wilt);
             ChangeLeaf(Turf,0x569b40,0xb98546,wetness,wilt);
@@ -186,8 +191,16 @@ namespace Tempest
                 Patch(0x36b8cd,V(-1.2365f-k*.331f,0,3.063f),.061f,1.733f);
             furrows=Finish("Irrigation channels");
             for (int k=0;k<6;k++)
+            {
+                int row=k/2;
                 for(int j=0;j<8;j++)
-                    Crop(-1.071f-k*.331f+Range(-.023f,.023f),2.355f+j*.20f,k<3);
+                    Crop(-1.071f-k*.331f+Range(-.023f,.023f),2.355f+j*.20f,k<3,row);
+                if(k%2==1)
+                {
+                    plots[row]=Finish("Terrace "+row);
+                    plots[row].localPosition=Y*FieldY;
+                }
+            }
             for(int s=-1;s<=1;s+=2)
                 for(int k=0;k<4;k++)
                     for(int j=0;j<3;j++)
@@ -222,23 +235,24 @@ namespace Tempest
             Quad(c,start-width,end-tip,end+tip,start+width);
         }
 
-        void Crop(float x,float z,bool grain)
+        void Crop(float x,float z,bool grain,int row=-1)
         {
             Vector3 p=V(x,0,z);
             float h=grain ? Range(.184f,.274f) : Range(.088f,.155f);
-            Spire(Leaf,p,.027f,.009f,h,4,false);
+            int leaf=row<0?Leaf:Stem(row),sprout=row<0?Sprout:Tip(row);
+            Spire(leaf,p,.027f,.009f,h,4,false);
             for(int i=0;i<4;i++)
             {
                 Vector3 direction=Ring(i*Mathf.PI*.5f+.54f);
                 Vector3 center=p+direction*(grain ? .047f : .054f)+Y*(h*.39f);
                 Vector3 side=Vector3.Cross(direction,Y)*(grain ? .029f : .052f);
                 Vector3 end=p+direction*(grain ? .085f : .118f)+Y*(h*.73f);
-                int color=i%2==0 ? Leaf : Sprout;
+                int color=i%2==0?leaf:sprout;
                 Quad(color,p,center+side,end,center-side);
                 Quad(color,p,center-side,end,center+side);
             }
-            if(grain) Spire(Straw,p+Y*(h*.77f),.036f,.012f,h*.38f,5);
-            else Spire(Sprout,p+Y*(h*.39f),.077f,0,h*.72f,6);
+            if(grain) Spire(row<0?Straw:Grain(row),p+Y*(h*.77f),.036f,.012f,h*.38f,5);
+            else Spire(sprout,p+Y*(h*.39f),.077f,0,h*.72f,6);
         }
 
         void BuildOrchard()
@@ -253,6 +267,9 @@ namespace Tempest
             }
             basePose=points.ToArray();
             bentPose=(Vector3[])basePose.Clone();
+            var corners=new MotionCorners(basePose.Length);
+            for(int i=0;i<treeEnds.Length;i++)corners.Group(basePose,i==0?0:treeEnds[i-1],treeEnds[i]);
+            treeSource=corners.Source;
             orchard=Finish("Wind through the trees",true).GetComponent<MeshFilter>().sharedMesh;
         }
 
@@ -295,8 +312,11 @@ namespace Tempest
                 lastBend[i]=bend;changed=true;
                 for(;j<treeEnds[i];j++)
                 {
-                    float dy=basePose[j].y-p.y;
-                    Vector3 v=basePose[j]+slope*(dy*dy);
+                    int source=treeSource[j];
+                    if(source!=j){bentPose[j]=bentPose[source];continue;}
+                    Vector3 v=basePose[j];
+                    float dy=v.y-p.y,weight=dy*dy;
+                    v.x+=slope.x*weight;v.y+=slope.y*weight;v.z+=slope.z*weight;
                     if(loss>0)
                     {
                         float taper=loss*Mathf.Clamp01((dy/saplings[i].height-.18f)*6.8f);

@@ -275,12 +275,18 @@ namespace Tempest
             }
             return mask;
         }
+        public string ActivationIssue(int mask)
+        {
+            if(!Operational || Finished)return "Nejdřív zprovozni stanici.";
+            if((Has(mask,Rain)||Has(mask,Snow))&&Water<1)return "Doplň vodu do nádrže.";
+            if(Energy<2)return "Vyměň baterii nebo ji dobij.";
+            return null;
+        }
         public bool Activate()
         {
-            if(!Operational || Finished) return Say("Nejdřív zprovozni stanici.");
             int mask=Evaluate(Dial);
-            if((Has(mask,Rain)||Has(mask,Snow)) && Water<1) return Say("Doplň vodu do nádrže.");
-            if(Energy<2) return Say("Vyměň baterii nebo ji dobij.");
+            string issue=ActivationIssue(mask);
+            if(issue!=null)return Say(issue);
             Array.Copy(Dial,Live,5);
             Applied=true; Armed=true; Changes++;
             ActiveMask=0; Held=0; Transition=Profile.Own(3)?.65f:1.3f;
@@ -320,6 +326,7 @@ namespace Tempest
         {
             Profile.credits+=n; Score+=n; LastGain=n;
         }
+        public const int DiscoveryReward=60;
         void Discover()
         {
             int first=ActiveMask & ~Profile.discoveries;
@@ -331,9 +338,9 @@ namespace Tempest
                     Profile.discoveries|=1<<i; count++;
                 }
             DiscoveriesThisRound+=count;
-            Reward(count*60);
+            Reward(count*DiscoveryReward);
             string entry=count==1 ? "Nový zápis v atlasu • "+Dominant(first) : "Nové zápisy v atlasu ×"+count;
-            Cue?.Invoke("discovery"); Message?.Invoke(entry+"  +"+LastGain+" b.");
+            Cue?.Invoke("discovery"); Message?.Invoke(entry+"  +"+LastGain+" kr.");
         }
         public bool Goal(bool inTown)
         {

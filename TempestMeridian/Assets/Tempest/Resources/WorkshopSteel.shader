@@ -14,6 +14,7 @@ Shader "Tempest/WorkshopSteel"
             float4 _TempestClimate;
             float4 _TempestSystems; // power loss, alarm, release intensity, tier
             float4 _TempestLamp;
+            float4 _StationWeather; // overcast, ice, impact, time since release
             float4 _TempestDay;
             float4 _TempestInterior; // sunrise, sunset, desk fixture output, solar bearing
             TEXTURE2D(_PlantCoating);
@@ -80,7 +81,10 @@ Shader "Tempest/WorkshopSteel"
                     half3 lampDelta=abs(i.wp-half3(2.435,2.539,-5.504));
                     half tube=step(lampDelta.x,.52h)*step(lampDelta.y,.029h)*step(lampDelta.z,.081h);
                     half outputGain=lerp(1,_TempestInterior.z,tube);
-                    return half4(i.c.rgb*(1.12h+release*.49h+rank*.22h)*voltage*outputGain,1);
+                    half circuit=step(3.42h,i.wp.y)*step(i.wp.y,3.49h);
+                    half railPulse=1-smoothstep(.03h,.63h,abs(i.wp.z+5.73h-_StationWeather.w*5.2h));
+                    half3 ramp=half3(.37,.84,1)*railPulse*circuit*step(.0h,_StationWeather.w);
+                    return half4((i.c.rgb*(1.12h+release*.49h+rank*.22h)+ramp)*voltage*outputGain,1);
                 }
                 half3 view=normalize(GetWorldSpaceViewDir(i.wp));
                 half3 n=normalize(i.n);
@@ -129,6 +133,11 @@ Shader "Tempest/WorkshopSteel"
                 half deskDistance=max(side-1.6h,nearDesk);
                 half shadow=1-ground*(.32h*saturate(1.05h-deskDistance)
                               +.45h*saturate(1-deskDistance*5.7h));
+                // The raised base of each console and the low rubber wall skirt
+                // have a tight contact penumbra inside the softer baked occlusion.
+                half support=min(max(side-.452h,abs(z+1.33h)-.27h),max(side-.875h,abs(z+5.21h)-.33h));
+                half contact=1-smoothstep(.008h,.172h,min(support,wallDistance));
+                shadow*=1-.56h*contact*tread;
                 half enclosure=(1-.31h*cove)*(1-.24h*smoothstep(3.19h,4.0h,y));
                 half footing=1-.18h*(1-smoothstep(.03h,1.22h,y));
                 half3 tint=i.wp.x>4?half3(1,.41,.13):i.wp.x< -4?half3(.12,.75,1):half3(.30,.91,.86);
@@ -139,6 +148,11 @@ Shader "Tempest/WorkshopSteel"
                 half3 key=half3(.91,.935,1)*saturate(dot(n,half3(-.408,.756,-.51)));
                 half3 fill=half3(.55,.74,.96)*saturate(dot(n,half3(.72,.49,.48)));
                 half3 daylight=lerp(half3(.18,.29,.45),half3(1,.90,.70),day)*windowLight;
+                half grey=_StationWeather.x;
+                half ice=_StationWeather.y;
+                half impact=_StationWeather.z;
+                daylight=lerp(daylight,daylight*half3(.39,.66,1.18),grey);
+                daylight+=windowLight*(ice*half3(.253,.492,.66)+impact*half3(.26,.64,.92));
                 half3 indirect=half3(.149,.177,.212)+n.y*.071h+tint*(.036h+rank*.035h);
                 half3 lighting=indirect+key*(.76h+.35h*intensity)+fill*.54h
                                +daylight*(.12h+.45h*saturate(n.z+.31h*n.y));
@@ -151,7 +165,9 @@ Shader "Tempest/WorkshopSteel"
                 half3 lowSun=_TempestInterior.x*half3(.84,.46,.217)
                            +_TempestInterior.y*half3(.97,.277,.081);
                 lighting*=lerp(half3(.694,.786,.92),half3(1,1,1),day);
-                lighting+=lowSun*(.16h+beam*facingDay*.92h);
+                lighting+=lowSun*(.16h+beam*facingDay*.92h)*(1-grey*.81h);
+                lighting*=1-grey*half3(.26,.11,.015);
+                lighting+=beam*facingDay*half3(.094,.25,.32)*(impact+.36h*ice);
                 half3 fixture=i.wp-half3(2.435,2.539,-5.504);
                 half localLamp=saturate(1-dot(fixture.xz,fixture.xz)*1.32h)*saturate(1-abs(fixture.y)*.48h);
                 lighting+=localLamp*half3(.48,.44,.319)*_TempestInterior.z;
@@ -173,6 +189,15 @@ Shader "Tempest/WorkshopSteel"
                 half3 shine=(half3(.59,.82,1.0)*(.083h*horizon+.092h*band+.105h*strip*polish)
                          +half3(1,.95,.89)*spot*(.10h+.29h*spot*spot)
                          +daylight*saturate(reflected.z-.54h)*.22h)*sheen;
+                // Project the actual panoramic aperture onto the brushed finish.
+                // Match the broad daylight and the narrow reflected top gasket.
+                half3 ray=reflected*min(21.0h,max(0,1.16h-z)/max(.13h,reflected.z));
+                half2 windowPos=abs(half2(i.wp.x,y-2.0h)+ray.xy);
+                half blur=.19h+roughness*.38h;
+                half apron=max(windowPos.x-3.31h,windowPos.y-1.26h);
+                half apertureReflection=(1-smoothstep(-blur,blur,apron))*saturate(reflected.z*3.0h);
+                half glint=1-smoothstep(.01h,blur,abs(windowPos.y-1.22h));
+                shine+=daylight*apertureReflection*sheen*(.099h+glint*.32h)*(1-.77h*tread);
                 shine+=edge*(half3(.075,.092,.115)+tint*.052h)*(.28h+.23h*finish+polish);
                 shine+=bevel*(.015h+.042h*alloy)*plate;
                 half3 col=(baseCol*lighting+shine)*enclosure*shadow*footing*ao*(.76h+.24h*ao);

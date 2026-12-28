@@ -12,7 +12,7 @@ namespace Tempest
         readonly Forge frame;
         readonly Transform[] blades = new Transform[2];
         readonly WeatherLayer jets;
-        float age = 10, last, speed, roll;
+        float speed, roll;
         int tier = -1;
         static readonly Vector3 X=Vector3.right, Y=Vector3.up, Z=Vector3.forward;
 
@@ -73,9 +73,7 @@ namespace Tempest
         public void Tick(float dt, Front front, int quality, float clock, float flash)
         {
             float strength = front==null ? 0 : Mathf.Clamp01(front.Burst);
-            if (strength>last && (last<=.001f || age>1.41f)) age = strength*1.4f;
-            else age += dt;
-            last = strength;
+            float age=front==null?9:front.LaunchClock;
             float jet = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,1.08f,age));
             float charge = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.71f,1.36f,age)) * strength;
             Shader.SetGlobalVector(Burst,new Vector4(strength,jet,charge,flash));

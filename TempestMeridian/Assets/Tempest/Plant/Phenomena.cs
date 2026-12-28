@@ -143,17 +143,16 @@ namespace Tempest
             {
                 int count=0;
                 for(int bits=fresh;bits!=0;bits&=bits-1)count++;
-                int gain=count*60;
+                int gain=count*Forecast.DiscoveryReward;
                 Sim.Profile.discoveries|=fresh;
                 Sim.Profile.credits+=gain;
                 Sim.Score+=gain;
                 Sim.LastGain=gain;
-                Book.Found=Sim.Profile.discoveries;
-                Book.Credits+=gain;
+                RecordDiscovery(gain);
                 if(reportedCount==Sim.DiscoveriesThisRound)Sim.Cue?.Invoke("discovery");
                 Sim.DiscoveriesThisRound+=count;
                 string name=count==1?Forecast.Dominant(fresh):"Nové zápisy ×"+count;
-                Sim.Message?.Invoke(name+"   /   +"+gain+" b.");
+                Sim.Message?.Invoke(name+"   /   +"+gain+" kr.");
                 Save?.Invoke();
             }
             reportedCount=Sim.DiscoveriesThisRound;

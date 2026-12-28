@@ -11,13 +11,19 @@ namespace Tempest
     {
         public readonly string Name;
         public readonly int Effect, Seconds;
+        // A live leg couples one physical instrument to the active output.
+        // A front can change the weather, never the position of a held handle.
+        public readonly int LiveDial,FrontValue;
+        public readonly string Signal;
         public readonly bool Stop, Dry, ProtectDam;
         readonly (int low,int high)[] limits;
         public WeatherStage(string name,int seconds,int effect=-1,
             (int,int)? t=null,(int,int)? h=null,(int,int)? c=null,(int,int)? w=null,(int,int)? e=null,
-            bool dry=false,bool stop=false,bool protectDam=false)
+            bool dry=false,bool stop=false,bool protectDam=false,
+            int live=-1,int front=-1,string signal=null)
         {
             Name=name;Seconds=seconds;Effect=effect;Dry=dry;Stop=stop;ProtectDam=protectDam;
+            LiveDial=live;FrontValue=front;Signal=signal;
             limits=new[]{t??(-15,35),h??(0,100),c??(0,100),w??(0,100),e??(0,100)};
         }
         public bool Charged=>limits[Field].low>0;
@@ -36,6 +42,17 @@ namespace Tempest
         }
         public bool Meets(int[] live,int mask)=>
             Control(live)<0 && (Effect<0||Has(mask,Effect)) && (!ProtectDam||!Has(mask,Flood));
+
+        // Normalised handle travel uses the same inclusive limits as Control.
+        // Degrees() maps two adjacent dial values to the same temperature.
+        public (int low,int high) DialBand(int control)
+        {
+            int index=control==RainTrial.Charge?Field:control-RainTrial.Heat;
+            var (low,high)=limits[index];
+            if(index==Humidity&&Dry)high=System.Math.Min(high,59);
+            if(index==Temp)return ((low+15)*2,System.Math.Min(100,(high+15)*2+1));
+            return (low,high);
+        }
 
         public string Setting(int control)
         {
@@ -133,8 +150,10 @@ namespace Tempest
 
             // Solis
             new Order("Start regaty", 4, "Pošli nám do plachet stálý vítr.", "wind",
-                "Udrž vítr na 50–60 % po dobu 12 sekund bez deště.", "Nastav vítr na pátý stupeň a sniž oblačnost.",
-                165, 210, 11, Gale, new WeatherStage("Sucho a vítr 50–60 %",12,w:(50,60),dry:true)),
+                "Vítr 50–60 %. Před obratem ho za chodu ztiš.", "Začni na 50 %. Po signálu stáhni vítr na 30 %. Páku už netahej.",
+                165, 210, 11, Gale,
+                new WeatherStage("Start • vítr 50–60 %",6,w:(50,60),dry:true),
+                new WeatherStage("Obrat • vítr 20–30 %",6,w:(20,30),dry:true,live:Wind,signal:"Obrat! Stáhni vítr na 20–30 %.")),
             new Order("Sluneční lázeň", 0, "Po chladném ránu už se chceme opalovat.", "sun",
                 "Udrž slunečno při 22–28 °C po dobu 8 sekund.", "Zkus 25 °C a nejvýše čtvrtinovou oblačnost.",
                 0, 185, 10, Clear, new WeatherStage("Slunce při 22–28 °C",8,Clear,t:(22,28),c:(0,25))),
@@ -153,8 +172,10 @@ namespace Tempest
                 "Nech 10 sekund mírně pršet bez blesků.", "Zvol vlhkost a mraky kolem 75 %, slabý vítr a nulový náboj.",
                 155, 235, 16, Rain, Mild(10)),
             new Order("Suchá prkna", 0, "Potřebujeme vysušit várku řeziva.", "sun",
-                "Udrž vedro 10 sekund při vlhkosti do 30 %.", "Nastav přes 30 °C, nízkou vlhkost a málo mraků.",
-                0, 215, 13, Heat, new WeatherStage("Vedro při vlhkosti do 30 %",10,Heat,t:(30,35),h:(0,30),c:(0,25))),
+                "Nejdřív vysuš povrch, pak sniž vlhkost za chodu.", "Nastav 33 °C, vlhkost 25 % a málo mraků. Po změně sniž vlhkost na 10 %.",
+                0, 215, 13, Heat,
+                new WeatherStage("Vedro • vlhkost 20–30 %",5,Heat,t:(30,35),h:(20,30),c:(0,25)),
+                new WeatherStage("Vlhkost do 10 %",5,Heat,t:(30,35),h:(0,10),c:(0,25),live:Humidity,front:65,signal:"Vlhký vzduch! Stáhni vlhkost na 10 %.")),
             new Order("Světla na kolejích", 3, "V mlze nevidíme návěstidla, vyčisti nám vzduch.", "wind",
                 "Rozpusť mlhu a udrž 8 sekund jasno s větrem na 30 %.", "Sniž vlhkost, uber oblačnost a nastav aspoň 10 °C.",
                 155, 220, 7, Clear, new WeatherStage("Jasno a vítr 30 %",8,Clear,t:(10,35),c:(0,25),w:(30,30))),
@@ -170,8 +191,10 @@ namespace Tempest
                 "Nech na pastvinách vzniknout rosu.", "Zvol 12 °C, vysokou vlhkost, slabý vítr a téměř jasnou oblohu.",
                 0, 220, 6, Dew, new WeatherStage("Ranní rosa",2,Dew,t:(5,17),h:(75,100),c:(0,25),w:(0,15))),
             new Order("Poslední pytel", 1, "Do odjezdu vozu musíme ještě domlít mouku.", "wind",
-                "Roztáčej mlýn 12 sekund větrem na 70–80 %.", "Ponech suchý vzduch a nastav vítr na sedmý stupeň.",
-                150, 240, 9, Gale, new WeatherStage("Vítr 70–80 %",12,Gale,w:(70,80))),
+                "Roztoč mlýn větrem na 70–80 %. Hlídej poryvy.", "Nech sucho. Až přijde poryv, za chodu sniž vítr na 40–50 %.",
+                150, 240, 9, Gale,
+                new WeatherStage("Mlýn • vítr 70–80 %",6,Gale,w:(70,80),dry:true),
+                new WeatherStage("Brzdi • vítr 40–50 %",6,w:(40,50),dry:true,live:Wind,front:100,signal:"Poryv! Zpomal mlýn na 40–50 %.")),
             new Order("Seno pod střechu", 3, "Dopřej nám chvíli slunce bez větru na svoz sena.", "sun",
                 "Udrž jasno a úplné bezvětří 12 sekund.", "Zvedni teplotu nad 10 °C a stáhni mraky i vítr na minimum.",
                 145, 230, 14, Clear, new WeatherStage("Jasno a bezvětří",12,Clear,t:(10,35),c:(0,25),w:(0,0))),
@@ -187,8 +210,10 @@ namespace Tempest
                 "Po 4 sekundách deště udrž jasno 8 sekund.", "Nejdřív déšť bez větru. Potom stáhni mraky pod 10 % a nastav 25 °C.",
                 140, 250, 10, Clear, Rainfall(4), Sunny(8)),
             new Order("Stín pro karavanu", 4, "Naše karavana potřebuje chládek bez deště.", "cloud",
-                "Udrž stín při 15–22 °C po dobu 12 sekund.", "Přidej mraky nad 65 % a stáhni vlhkost pod 60 %.",
-                0, 230, 13, Overcast, new WeatherStage("Stín při 15–22 °C",12,Overcast,t:(15,22),h:(0,59),c:(65,100))),
+                "Začni v polostínu při 15–22 °C. Pak přidej mraky.", "Začni s mraky na 70 % a vlhkostí pod 60 %. Za chodu zvedni oblačnost na 90 %.",
+                0, 230, 13, Overcast,
+                new WeatherStage("Polostín • mraky 65–75 %",6,Overcast,t:(15,22),h:(0,59),c:(65,75)),
+                new WeatherStage("Stín • mraky od 90 %",6,Overcast,t:(15,22),h:(0,59),c:(90,100),live:Cloud,front:35,signal:"Mraky se trhají! Zvedni oblačnost na 90 %.")),
             new Order("Ztracená cesta", 0, "Zastav písečnou bouři, ať najdeme cestu domů.", "wind",
                 "Utiš vítr na 10 % a udrž jasno 10 sekund.", "Zchlaď vzduch pod 25 °C a stáhni vítr i mraky.",
                 130, 260, 16, Clear, new WeatherStage("Jasno a vítr do 10 %",10,Clear,t:(10,35),c:(0,25),w:(0,10))),
@@ -204,8 +229,10 @@ namespace Tempest
                 "Nech 9 sekund pršet při 10–15 °C bez blesků.", "Nastav 12 °C, slabý vítr, mírný déšť a vypni náboj.",
                 130, 255, 14, Rain, new WeatherStage("Déšť při 10–15 °C",9,Rain,t:(10,15),h:(60,100),c:(60,100),e:(0,45))),
             new Order("Rozfoukej kouř", 3, "Potřebujeme odvětrat kouř od vysokých komínů.", "wind",
-                "Udrž silný suchý vítr 12 sekund a pak ho utiš.", "Začni na 80 % větru bez deště. Potom vrať vítr na první stupeň.",
-                125, 265, 12, Gale, new WeatherStage("Silný suchý vítr",12,Gale,w:(70,100),dry:true), new WeatherStage("Vítr do 10 %",2,w:(0,10),dry:true)),
+                "Rozfoukej kouř, potom za chodu utiš vítr.", "Nech sucho a zvedni vítr na 80 %. Až se kouř rozplyne, stáhni ho na 10 %.",
+                125, 265, 12, Gale,
+                new WeatherStage("Silný suchý vítr",8,Gale,w:(70,100),dry:true),
+                new WeatherStage("Vítr do 10 %",6,w:(0,10),dry:true,live:Wind,signal:"Kouř je pryč. Stáhni vítr do 10 %.")),
             new Order("Mrazírny", 0, "Než opravíme chlazení, potřebujeme suchý mráz.", "ice",
                 "Udrž mráz pod −9 °C bez sněžení 10 sekund.", "Stáhni vlhkost pod 50 % a oblačnost pod 40 %.",
                 0, 235, 18, Ice, new WeatherStage("Suchý mráz pod −9 °C",10,t:(-15,-10),dry:true)),
@@ -221,14 +248,18 @@ namespace Tempest
                 "Ztiš vítr a udrž suchý mráz 10 sekund.", "Zkus −5 °C, vítr do 10 % a mraky do 20 %.",
                 125, 275, 8, Snow, new WeatherStage("Suchý mráz a klid",10,t:(-15,-1),w:(0,10),dry:true)),
             new Order("Ledový most", 5, "Potřebujeme, aby průliv mezi krami znovu zamrzl.", "ice",
-                "Udrž zamrznutí 14 sekund při bezvětří.", "Sniž teplotu pod −9 °C. Nech suchý vzduch a stáhni vítr.",
-                120, 290, 11, Ice, new WeatherStage("Zamrznutí bez větru",14,Ice,t:(-15,-9),h:(0,55),c:(0,45),w:(0,0))),
+                "Zmraz hladinu se slabým větrem. Pak ho zastav.", "Nastav −11 °C, suchý vzduch a vítr na 30 %. Jakmile se objeví led, stáhni vítr na nulu.",
+                120, 290, 11, Ice,
+                new WeatherStage("Mráz • vítr 20–30 %",7,Ice,t:(-15,-9),h:(0,55),c:(0,45),w:(20,30)),
+                new WeatherStage("Led • bezvětří",7,Ice,t:(-15,-9),h:(0,55),c:(0,45),w:(0,0),live:Wind,front:60,signal:"Led praská! Stáhni vítr na nulu.")),
             new Order("Ztracený signál", 1, "Potřebujeme jasný výhled na družici.", "stars",
-                "Udrž oblačnost do 10 % bez větru a mlhy 12 sekund.", "Stáhni vítr na nulu, uber vlhkost a rozpusť mraky.",
-                115, 270, 22, Clear, new WeatherStage("Mraky do 10 %, bezvětří",12,c:(0,10),w:(0,0))),
+                "Za bezvětří dvakrát pročisti oblohu pro družici.", "Nastav 15 °C, vítr na nulu a mraky na 20 %. Při výpadku signálu stáhni mraky na 5 %.",
+                115, 270, 22, Clear,
+                new WeatherStage("Bezvětří • mraky 15–25 %",6,Clear,t:(10,35),c:(15,25),w:(0,0)),
+                new WeatherStage("Mraky do 10 %",6,Clear,t:(10,35),c:(0,10),w:(0,0),live:Cloud,front:85,signal:"Signál slábne! Stáhni mraky pod 10 %.")),
             new Order("Zátěžová zkouška", 2, "Ověř odolnost meteorologické sondy ve vánici.", "snow",
                 "Po 5 sekundách vánice přejdi na klidné sněžení.", "Při mrazu zvedni vlhkost a mraky nad 65 %. Nejdřív nastav vítr na 70 %, potom ho utiš.",
-                0, 295, 13, Blizzard, new WeatherStage("Vánice",5,Blizzard,t:(-15,0),h:(60,100),c:(60,100),w:(65,100)), new WeatherStage("Klidné sněžení",3,Snow,t:(-15,0),h:(60,100),c:(60,100),w:(0,20))),
+                0, 295, 13, Blizzard, new WeatherStage("Vánice",5,Blizzard,t:(-15,0),h:(60,100),c:(60,100),w:(65,100)), new WeatherStage("Sníh • vítr do 20 %",3,Snow,t:(-15,0),h:(60,100),c:(60,100),w:(0,20),live:Wind,signal:"Sonda drží. Za chodu ztiš vítr na 20 %.")),
             new Order("Zelená obloha", 4, "Rozsviť nám nad základnou polární záři.", "stars",
                 "Vyvolej polární záři.", "Zapoj cívky, ochlaď vzduch pod −5 °C, stáhni oblačnost a zvedni náboj nad 55 %.",
                 0, 320, 23, Aurora, new WeatherStage("Polární záře",2,Aurora,t:(-15,-5),c:(0,25),e:(55,100))),
@@ -239,7 +270,7 @@ namespace Tempest
                 115, 280, 8, Rain, Mild(10,stop:true)),
             new Order("Odběr popela", 3, "Potřebujeme krátký oblak popela pro odběr vzorků.", "cloud",
                 "Vyvolej sopečný popel na 4 sekundy a utiš vítr.", "Nastav přes 30 °C, vlhkost pod 30 %, mraky na 50 % a vítr na 40 %.",
-                0, 305, 15, Ash, new WeatherStage("Sopečný popel",4,Ash,t:(30,35),h:(0,30),c:(45,100),w:(35,65)), new WeatherStage("Vítr do 10 %",2,w:(0,10))),
+                0, 305, 15, Ash, new WeatherStage("Sopečný popel",4,Ash,t:(30,35),h:(0,30),c:(45,100),w:(35,65)), new WeatherStage("Vítr do 10 %",2,w:(0,10),live:Wind,signal:"Vzorek odebrán. Stáhni vítr na 10 %.")),
             new Order("Vítr v kaldeře", 2, "Otestuj kotvení sondy v tornádu uvnitř kaldery.", "vortex",
                 "Udrž tornádo v kaldeře 4 sekundy a stáhni STOP.", "Zapoj rotor i cívky. Spusť déšť s větrem na 90 % a nábojem 85 %.",
                 150, 350, 13, Tornado, new WeatherStage("Tornádo v kaldeře",4,Tornado,t:(1,35),h:(60,100),c:(60,100),w:(85,100),e:(80,100),stop:true)),

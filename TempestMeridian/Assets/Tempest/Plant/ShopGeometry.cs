@@ -54,7 +54,7 @@ namespace Tempest
 
             // Fixed underframe below the sliding units. Keep the delivery path clear.
             mount.Box(P(0,.39f,-.414f),P(2.98f,.77f,.41f),gunmetal);
-            mount.Box(P(0,.75f,-.568f),P(3.045f,.084f,.364f),steel);
+            mount.Box(WorkBench.Ledge,WorkBench.LedgeSize,steel);
             mount.Box(P(0,.717f,-.751f),P(2.915f,.025f,.012f),brass);
             for(int j=0;j<3;j++)
             {
@@ -97,7 +97,7 @@ namespace Tempest
                 }
                 f.Box(p+P(0,-.2f,-.128f),P(.464f,.154f,.077f),black);
                 f.Box(p+P(0,-.272f,-.131f),P(.463f,.016f,.088f),gunmetal);
-                var part=f.Part("Sample "+Career.Modules[i],p);
+                var part=f.Part("Sample "+Career.Modules[i],p,SurfaceId.Stock+i);
                 ServiceBay.Module(part,i);
                 samples[i]=part.Root;
                 samples[i].localScale=Vector3.one*ShelfScale;
@@ -127,7 +127,7 @@ namespace Tempest
                 bool buy=i==2;float width=buy?.478f:.276f;
                 var home=CounterSpace(i);
                 f.Box(home+z*.031f,P(width+.038f,.246f,.122f),black);
-                var cap=f.Part(buy?"Pay":"Return",home);
+                var cap=f.Part(buy?"Pay":"Return",home,buy?SurfaceId.Pay:SurfaceId.Return);
                 shopCaps[i]=cap.Root;
                 cap.Box(Vector3.zero,P(width,.201f,.112f),buy?0x158C72:0x45596C);
                 cap.Box(-.06f*z,P(width-.017f,.179f,.011f),buy?0x899FAC:0xBBCBD4,true);

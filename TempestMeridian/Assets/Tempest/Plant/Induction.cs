@@ -38,12 +38,12 @@ namespace Tempest
             }
             b.Rod(F*.084f,F*.008f,.196f,0x101E2B);
             b.Ring(Vector3.zero,F,.164f,.018f,0xD6E4EF);
-            var m=b.Part("Push lens",Vector3.zero);buttonCap=m.Root;
+            var m=b.Part("Push lens",Vector3.zero,SurfaceId.Lesson);buttonCap=m.Root;
             m.Rod(F*.018f,-F*.036f,.142f,0xEF7822);
             m.Rod(-F*.035f,-F*.04f,.128f,0xFFBD34,true);
             m.Ring(-F*.042f,F,.1f,.005f,0xFFE595,true);
             m.Label("OK",-F*.049f,.103f,0x1C2839);
-            var ripple=b.Part("Pilot light",-F*.048f);lightRing=ripple.Root;
+            var ripple=b.Part("Pilot light",-F*.048f,SurfaceId.None);lightRing=ripple.Root;
             ripple.Ring(Vector3.zero,F,.264f,.007f,0xFFDD63,true);
             for(int i=0;i<4;i++)
             {
@@ -108,7 +108,7 @@ namespace Tempest
             if(training==0)return;
             lightRing.gameObject.SetActive(Calibrating);
             lightRing.localScale=Vector3.one*(1.015f+.09f*Mathf.Sin(3.9f*now));
-            buttonCap.localPosition=training==3?Vector3.forward*.032f:Vector3.zero;
+            buttonCap.localPosition=Vector3.forward*.032f*(training==3?1:StrokeFor(1000));
             if(xr)return;
             leftButton.color=training==2 || training==4?new Color32(255,185,69,255):new Color32(120,147,162,255);
             rightButton.color=training==1?new Color32(255,185,69,255):new Color32(120,147,162,255);
@@ -162,7 +162,7 @@ namespace Tempest
             }
             else if(training==2)
             {
-                action.color=Hue(Mint);action.text=xr?"Namiř na OK a stiskni spoušť":"Klikni levým tlačítkem na OK";
+                action.color=Hue(Mint);action.text=DirectOnly?"Zatlač prstem na OK":xr?"Zmáčkni OK prstem nebo spouští":"Klikni levým tlačítkem na OK";
             }
             else if(training==3)
             {
@@ -170,8 +170,8 @@ namespace Tempest
                 action.text=xr?career.Smooth?"Jdi vlevo do vodárny nebo stiskni "+shortcut:
                     shortcut+"   /   Přesuň se do vodárny":"Stiskni 1 pro přesun do vodárny";
             }
-            else if(step==Hose)action.text=Held(Hose)&&trial.Nozzle==Port?"Pusť koncovku":
-                xr?held==Hose?"Přesuň hadici do modrého kruhu":"Uchop žlutě označenou hadici":"Levým přetáhni hadici do kruhu";
+            else if(step==Hose)action.text=held==Hose?TransferHint(Hose):
+                xr?"Uchop hadici bočním tlačítkem":"Levým přetáhni hadici do kruhu";
             else if(xr&&step==Collar)action.text="Otoč objímkou doprava";
             else if(xr&&step==Gate)action.text="Otoč ventilem doprava";
             else if(xr&&step==Pump)action.text="Stlač pumpu   "+trial.Strokes+" / 3";

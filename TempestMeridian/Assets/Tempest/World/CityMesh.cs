@@ -16,8 +16,20 @@ namespace Tempest
         Material paint;
         Texture2D swatches;
 
+        TouchSpace touchWorld;
+        readonly List<TouchShape> structure=new List<TouchShape>();
+        bool buildingBlock;
+        bool Rigid(int c)=>touchWorld!=null&&c!=Bay&&c!=River&&c!=AlpineBay&&c!=DeepBay&&c!=Reef&&c!=0x596f56;
+        void RecordSolid(TouchShape part)
+        {
+            part.Id=SurfaceId.City;
+            structure.Add(part);
+        }
+
         void PreparePalette()
         {
+            var map=GetComponentInParent<Station>()?.Surfaces;
+            touchWorld=map!=null&&map.Enabled?map:null;
             swatches = new Texture2D(32, 32, TextureFormat.RGBA32, false, false)
             {
                 filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
@@ -40,13 +52,35 @@ namespace Tempest
             return uv;
         }
 
-        Transform Finish(string title,bool movableVertices = false)
+        // Faceted geometry has several normals and colours per corner.
+        // Share animation work only within the same moving part, and keep
+        // all original render vertices for lighting and material boundaries.
+        sealed class MotionCorners
+        {
+            readonly System.Collections.Generic.Dictionary<Vector3,int> indices=new(512);
+            public readonly int[] Source;
+            public MotionCorners(int count)=>Source=new int[count];
+            public void Group(Vector3[] rest,int first,int end)
+            {
+                indices.Clear();
+                for(int j=first;j<end;j++)
+                {
+                    if(!indices.TryGetValue(rest[j],out int other))indices.Add(rest[j],other=j);
+                    Source[j]=other;
+                }
+            }
+        }
+
+        Transform Finish(string title,bool movableVertices = false,bool shedsSnow=false)
         {
             CaptureBank();
             var mesh = new Mesh { name = title };
             if (movableVertices) mesh.MarkDynamic();
             if (points.Count > 65534) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(points);
+            // The upper quarter of each point-sampled palette texel is
+            // reserved for moving figures that will not collect roof snow.
+            if(shedsSnow)for(int i=0;i<uvs.Count;i++)uvs[i]+=new Vector2(0,.01f);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
@@ -63,6 +97,14 @@ namespace Tempest
             uvs.Clear();
             var piece = new GameObject(title);
             piece.transform.SetParent(transform, false);
+            if(touchWorld!=null)
+            {
+                if(!(movableVertices&&shedsSnow)&&title!="Square fountain water"&&title!="Nova fountain jets"&&
+                    title!="Water glints"&&title!="Freshwater level"&&title!="Lake stage"&&
+                    title!="Irrigation channels"&&!title.StartsWith("Bow wake ",System.StringComparison.Ordinal))
+                    touchWorld.Add(piece.transform,structure,true);
+                structure.Clear();
+            }
             piece.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = piece.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = paint;
@@ -88,6 +130,7 @@ namespace Tempest
 
         void Triangle(int c, Vector3 a, Vector3 b, Vector3 d)
         {
+            if(Rigid(c))RecordSolid(TouchShape.Tri(a,b,d));
             int i = points.Count;
             Vector2 uv = Ink(c);
             points.Add(a); points.Add(b); points.Add(d);
@@ -97,6 +140,10 @@ namespace Tempest
 
         void Quad(int c, Vector3 a, Vector3 b, Vector3 d, Vector3 e)
         {
+            if(!buildingBlock&&Rigid(c))
+            {
+                RecordSolid(TouchShape.Tri(a,b,d));RecordSolid(TouchShape.Tri(a,d,e));
+            }
             int i = points.Count;
             Vector2 uv = Ink(c);
             // Give each pane a stable power circuit, encoded inside its point-
@@ -116,9 +163,16 @@ namespace Tempest
         void Block(int c, Vector3 p, Vector3 h, Vector3 v, Vector3 f)
         {
             GroundObject(p,h,v,f);
+            if(Rigid(c)&&v.sqrMagnitude>1e-12f&&f.sqrMagnitude>1e-12f)
+            {
+                var extent=new Vector3(h.magnitude,v.magnitude,f.magnitude);
+                RecordSolid(TouchShape.Box(p,extent,Quaternion.LookRotation(f,v)));
+            }
+            buildingBlock=true;
             Rect(c, p+f, h, v); Rect(c, p-f, v, h);
             Rect(c, p+h, v, f); Rect(c, p-h, f, v);
             Rect(c, p+v, f, h); Rect(c, p-v, h, f);
+            buildingBlock=false;
         }
 
         void Box(int c, Vector3 p, float w, float h, float d) =>

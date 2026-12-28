@@ -11,7 +11,7 @@ namespace Tempest
             return "Drž úchop a pohni rukou. Ventil otoč zápěstím.\n"+
                 hand+" páčka   /   "+(career.Smooth?"chůze":"vychyl vpřed, namiř na zem a pusť")+"\n"+
                 turn+" páčka otáčí. "+(career.LeftHand?"A   Přesun     X":"X   Přesun     A")+"   Ke stroji     B / Y   Tablet\n"+
-                "Menu    Nastavení     /     Obchod najdeš v dílně.";
+                (career.RayControl?"Dotyk prstem nebo paprsek a spoušť.":"Tlačítka zatlač prstem. Paprsek zapneš v Pohodlí a VR.");
         }
         void MakeOptions()
         {
@@ -39,9 +39,12 @@ namespace Tempest
             KeyAt(menu,78,315,-137,299,95,"Vyhlídka",21);
             KeyAt(menu,79,-120,7,214,104,"K úkolu");
             buildingLayer=7;
-            KeyAt(menu,209,0,139,934,78,"Vibrace",30);
-            KeyAt(menu,80,-240,42,454,72,"Manipulace");
-            KeyAt(menu,81,240,42,454,72,"Přesun");
+            KeyAt(menu,209,-322,139,304,78,"Vibrace",23);
+            KeyAt(menu,210,0,139,304,78,"Hudba",23);
+            KeyAt(menu,211,322,139,304,78,"Obraz",23);
+            KeyAt(menu,80,-322,42,304,72,"Manipulace");
+            KeyAt(menu,81,0,42,304,72,"Přesun");
+            KeyAt(menu,212,322,42,304,72,"Paprsek",23);
             KeyAt(menu,82,-240,-47,454,72,"Ovladače");
             KeyAt(menu,83,240,-47,454,72,"Otočení");
             KeyAt(menu,84,-320,-144,286,70,"Níže");
@@ -65,6 +68,22 @@ namespace Tempest
             }
             switch(id)
             {
+                case 210:
+                    career.MusicLevel=(career.MusicLevel+1)%3;
+                    sounds.SetMusic(career.MusicLevel);
+                    break;
+                case 211:
+                    if(xr)career.FixedReach=!career.FixedReach;
+                    else career.SteadyView=!career.SteadyView;
+                    break;
+                case 212:
+                    career.RayControl=!career.RayControl;
+                    foreach(var hand in hands)
+                    {
+                        hand.WaitRelease=true;
+                        if(hand.Line)hand.Line.localScale=hand.Tip.localScale=Vector3.zero;
+                    }
+                    break;
                 case 209:
                     career.Vibration=(career.Vibration+1)%3;
                     foreach(var hand in hands)
@@ -83,7 +102,9 @@ namespace Tempest
                     if(xr)
                     {
                         Vector3 change=Vector3.up*((career.HeightOffset-previous)*.08f);
-                        rig.position+=change;feet+=change;FitGuide();
+                        rig.position+=change;feet+=change;
+                        if(instruments.CloseRadar)instruments.SetRadarReach(true,career.HeightOffset*.08f+reachOffset);
+                        FitGuide();
                     }
                     break;
                 default:return false;
@@ -107,13 +128,22 @@ namespace Tempest
                 case 7:
                     pageHead.text="Pohodlí a ovládání ve VR";
                     copy.text="";
+                    ChangeLabel(210,career.MusicLevel==0?"Hudba   /   Tiše":career.MusicLevel==1?"Hudba   /   Hlasitěji":"Hudba   /   Vypnuto");
+                    ChangeLabel(211,xr?(career.FixedReach?"Dosah   /   Pevný":"Dosah   /   Auto"):
+                        (career.SteadyView?"Otřes   /   Vypnuto":"Otřes   /   Zapnuto"));
                     ChangeLabel(209,career.Vibration==0?"Vibrace   /   Silné":career.Vibration==1?"Vibrace   /   Střední":"Vibrace   /   Vypnuto");
+                    ChangeLabel(212,career.RayControl?"Paprsek   /   Zapnuto":"Paprsek   /   Vypnuto");
                     ChangeLabel(80,career.Precise?"Přesné zasouvání":"Přichycení dílů");
                     ChangeLabel(81,career.Smooth?"Plynulá chůze":"Teleport na podlahu");
                     ChangeLabel(82,career.LeftHand?"Pohyb pravou páčkou":"Pohyb levou páčkou");
                     ChangeLabel(83,career.SmallTurns?"Otáčení po 15°":"Otáčení po 30°");
                     ChangeLabel(84,"− 8 cm");ChangeLabel(85,"Srovnat   /   "+career.HeightOffset*8+" cm");ChangeLabel(86,"+ 8 cm");
-                    footer.text=career.Precise?"Díl pusť přesně v modrém kruhu.":"Jakmile se díl přichytí v modrém kruhu, pusť úchop.";
+                    bool reachTip=hands[0].Button==211||hands[1].Button==211;
+                    bool beamTip=hands[0].Button==212||hands[1].Button==212;
+                    footer.text=beamTip?(career.RayControl?"Přímý dotyk i ovládání na dálku.":"Jen přímý dotyk. Ke stroji se přibliž tlačítkem "+(career.LeftHand?"X.":"A.")):
+                        reachTip?(xr?"Auto přizpůsobí výšku a dosah při přiblížení.":"Krátké zatřesení při vypuštění počasí."):
+                        career.Precise?"Díl pusť přesně v modrém kruhu.":"Když se ukáže zelená fajfka, pusť díl.";
+
                     return true;
                 default:return false;
             }

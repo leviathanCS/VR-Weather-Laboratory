@@ -11,6 +11,7 @@ namespace Tempest
         Transform holidays,fountain,springFlowers,harvest;
         Mesh crowd;
         Vector3[] restPeople,walkingPeople;
+        int[] peopleSource;
 
         struct Resident
         {
@@ -211,7 +212,18 @@ namespace Tempest
             }
             restPeople=points.ToArray();
             walkingPeople=new Vector3[points.Count];
-            crowdNode=Finish("Residents and umbrellas",true);
+            var corners=new MotionCorners(restPeople.Length);
+            for(int i=0;i<occupancy;i++)
+            {
+                ref var actor=ref residents[i];
+                corners.Group(restPeople,actor.ground,actor.legs);
+                corners.Group(restPeople,actor.legs,actor.body);
+                corners.Group(restPeople,actor.body,actor.arms);
+                corners.Group(restPeople,actor.arms,actor.umbrella);
+                corners.Group(restPeople,actor.umbrella,actor.end);
+            }
+            peopleSource=corners.Source;
+            crowdNode=Finish("Residents and umbrellas",true,true);
             crowd=crowdNode.GetComponent<MeshFilter>().sharedMesh;
             crowd.bounds=new Bounds(V(0,1.3f,9),V(22,4,19));
             MovePeople(0);
@@ -221,28 +233,40 @@ namespace Tempest
         {
             int active=front==null?residents.Length:Mathf.Min(residents.Length,10+front.Quality*10);
             active=Mathf.Min(active,occupancy);
+            bool festivalDay=city==0 && front!=null && morale>=40 && front.Hour>5 && front.Hour<22;
             int outside=Mathf.RoundToInt(active*publicLife);
             if(step>0 && outside==0 && VisibleResidents==0)return;
+            FestivalVisitors=0;
             VisibleResidents=0;
+            touchWorld?.People.Clear();
             for(int i=0;i<occupancy;i++)
             {
                 ref Resident person=ref residents[i];
                 Vector3 home=person.start;
-                bool dance=person.party && morale>=55;
+                bool guest=festivalDay&&person.party&&i<active;
+                bool offstage=i>=outside&&!guest;
+                bool dance=person.party && morale>=55 && person.escape<.08f;
+                float breeze=0;
                 float phase=time*(dance?1.77f:.75f)+i*2.39f;
                 Vector3 origin=home+person.drift*Mathf.Sin(phase);
-                if(step==0)person.escape=i>=outside?1:0;
-                if(i>=outside)person.returning=true;
+                if(step==0)person.escape=offstage?1:0;
+                if(offstage)person.returning=true;
                 else if(person.escape<=0)person.returning=false;
                 bool entering=false;
                 if(front!=null && i<active)
                 {
                     float wind=front.WindAt(home.x,home.z),rain=front.RainAt(home.x,home.z);
                     float risk=front.Weight(home.x,home.z)*Mathf.Max(front.Thunder,front.Vortex);
-                    bool shelter=i>=outside || wind>.64f || risk>.34f || front.Flood>.103f ||
-                        (front.Hour<5 || front.Hour>22.4f) || ((front.Blackout || power==0) && dance);
+                    breeze=wind*Mathf.Sin(front.Heading*Mathf.Deg2Rad);
+                    // The audience folds its umbrellas when the showers pass.
+                    // A little hysteresis avoids changing direction at the rain edge.
+                    float threshold=person.returning?.061f:.115f;
+                    bool shelter=offstage || wind>.64f || risk>.34f || front.Flood>.103f ||
+                        (person.party && rain>threshold) ||
+                        (front.Hour<5 || front.Hour>22.4f) || ((front.Blackout || power==0) && person.party);
+                    if(shelter){person.returning=true;dance=false;}
                     entering=!shelter;
-                    float speed=front.Flood>.103f?1.95f:person.returning?1.08f+.09f*(i%4):.436f;
+                    float speed=front.Flood>.103f?1.95f:shelter?.735f+.08f*(i%4):.356f+.063f*(i%5);
                     person.escape=Mathf.MoveTowards(person.escape,shelter?1:0,step*speed);
                     person.parasol=Mathf.MoveTowards(person.parasol,rain>.088f && wind<.67f?1:0,step*4);
                 }
@@ -253,7 +277,19 @@ namespace Tempest
                     continue;
                 }
                 VisibleResidents++;
+                if(guest&&person.escape<.12f)FestivalVisitors++;
                 origin=Vector3.Lerp(origin,person.door,person.escape);
+                if(touchWorld!=null)
+                {
+                    var body=TouchShape.Cylinder(origin,origin+Y*(.322f*size),.093f*size);
+                    body.Id=SurfaceId.City;body.Soft=true;touchWorld.People.Add(body);
+                    if(person.parasol>.08f)
+                    {
+                        var fabric=TouchShape.Ball(origin+Y*(size*(.19f+.156f*person.parasol))+X*(breeze*.084f*size),
+                            V(.194f,.052f,.194f)*(person.parasol*size));
+                        fabric.Id=SurfaceId.City;fabric.Soft=true;touchWorld.People.Add(fabric);
+                    }
+                }
                 Vector3 move=Vector3.Lerp(person.drift*Mathf.Cos(phase),entering?home-person.door:person.door-home,
                                           Mathf.Clamp01(person.escape*7));
                 float heading=dance && person.escape<.08f ? Mathf.Sin(phase)*.36f:
@@ -262,9 +298,13 @@ namespace Tempest
                     Mathf.MoveTowardsAngle(person.yaw,heading*Mathf.Rad2Deg,step*318);
                 float forward=Mathf.Cos(person.yaw*Mathf.Deg2Rad),right=Mathf.Sin(person.yaw*Mathf.Deg2Rad);
                 float stride=Mathf.Sin(time*(person.escape>.05f?14:7)+i*3.08f);
+                float cheer=dance?Mathf.SmoothStep(0,1,.43f+.59f*Mathf.Sin(i*1.8f+time*2.83f)):0;
+                float armSin=Mathf.Sin(cheer*2.09f),armCos=Mathf.Cos(cheer*2.09f);
                 float hop=Mathf.Abs(stride)*(dance && person.escape<.08f?.026f:.005f);
                 for(int j=person.ground;j<person.end;j++)
                 {
+                    int source=peopleSource[j];
+                    if(source!=j){walkingPeople[j]=walkingPeople[source];continue;}
                     Vector3 v=restPeople[j];
                     if(j<person.legs)
                     {
@@ -277,13 +317,25 @@ namespace Tempest
                         v.z+=left*(.113f-v.y)*stride*.43f;
                         v.y+=Mathf.Max(0,left*stride)*.008f;
                     }
-                    else if(j>=person.umbrella)v=Y*.19f+(v-Y*.19f)*person.parasol;
+                    else if(j>=person.umbrella)
+                    {
+                        v=Y*.19f+(v-Y*.19f)*person.parasol;
+                        v.x+=(v.y-.19f)*breeze*.47f;
+                    }
                     else if(j>=person.arms)
                     {
                         float swing=(.19f-v.y)*stride*.36f*(v.x<0?1:person.parasol-1);
                         v.z+=swing;
+                        if(cheer>0&&(i%4==0||v.x*(i%2==0?1:-1)>0))
+                        {
+                            float side=Mathf.Sign(v.x);
+                            float vx=Mathf.Abs(v.x)-.033f,vy=v.y-.19f;
+                            v.x=side*(.033f+vx*armCos-vy*armSin);
+                            v.y=.19f+vx*armSin+vy*armCos;
+                        }
                     }
-                    walkingPeople[j]=origin+V(v.x*forward+v.z*right,v.y+hop,v.z*forward-v.x*right)*size;
+                    walkingPeople[j]=new Vector3(origin.x+(v.x*forward+v.z*right)*size,origin.y+(v.y+hop)*size,
+                        origin.z+(v.z*forward-v.x*right)*size);
                 }
             }
             Show(crowdNode,VisibleResidents>0);

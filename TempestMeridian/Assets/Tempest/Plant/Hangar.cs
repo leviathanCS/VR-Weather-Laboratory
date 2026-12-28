@@ -32,9 +32,7 @@ namespace Tempest
         readonly Transform[] leaves=new Transform[4], warning=new Transform[3], cogs=new Transform[6];
         readonly float[] gatePosition=new float[2], closeDelay=new float[2];
         readonly bool[] gateOpen=new bool[2];
-        Transform locator;
         Vector3 viewer;
-        int selectedZone=-1;
         Soundscape sounds;
         Mesh pipeMesh;
         Material glass;
@@ -90,10 +88,9 @@ namespace Tempest
             Tick(0,0,0);
         }
 
-        public void Systems(Vector3 head,bool power,bool fault,float flow,int zone=-1)
+        public void Systems(Vector3 head,bool power,bool fault,float flow)
         {
             viewer=transform.InverseTransformPoint(head);
-            selectedZone=zone;
             if(received && mains!=power) sounds?.Play(power ? "restart" : "shutdown");
             if(fault && !emergency) nextAlarm=0;
             mains=power;
@@ -131,13 +128,6 @@ namespace Tempest
             else steamAge=0;
             glass.SetVector(flowID,new Vector4(distance,pressure,steamAge,emergency||venting?1:0));
             UpdateGates(dt);
-            // Front and rear desks share the aisle, so position alone cannot distinguish them.
-            int spot=selectedZone;
-            float mapX=spot==0 || spot==4 ? -.63f : spot==1 || spot==6 ? .63f :
-                spot>=0 ? 0f : Mathf.Clamp(viewer.x/7f,-1,1)*.63f;
-            float mapY=spot==3 ? 2.249f : spot>=4 ? 1.515f : spot>=0 ? 1.895f :
-                1.933f+Mathf.Clamp((viewer.z+3.1f)*.19f,-.316f,.39f);
-            locator.localPosition=V(.23f,mapY,mapX-.044f);
             ring.localRotation=Quaternion.AngleAxis(rotation,Z);
             flywheel.localRotation=Quaternion.AngleAxis(-3f*rotation,Z);
             for(int i=0;i<2;i++)
@@ -174,6 +164,7 @@ namespace Tempest
                 int s=i==0?-1:1;
                 var panel=gate.Part("Sliding pressure door",V(0,0,-3+s*.749f));
                 leaves[index*2+i]=panel.Root;
+                panel.Pane(V(0,1.61f,0),V(.034f,.612f,1.12f));
                 // Two rigid leaves run inside the hollow bulkhead. Horizontal inspection slots
                 // retain a sight line to the destination even while the doors are closed.
                 panel.Box(V(0,.66f,0),V(.106f,1.30f,1.492f),Gun);
@@ -241,37 +232,6 @@ namespace Tempest
             }
         }
 
-        void Blueprint(Forge f,Vector3 p)
-        {
-            var turn=Quaternion.LookRotation(-X,Y);
-            f.Box(p,V(.016f,1.229f,1.977f),0x081D33,true);
-            for(int k=-9;k<=9;k++)
-                Mark(f,p+X*.010f+Z*(.101f*k)-Y*.581f,p+X*.010f+Z*(.101f*k)+Y*.581f,X,.0024f,0x17425A,true);
-            for(int k=-5;k<=5;k++)
-                Mark(f,p+X*.010f+Y*(.105f*k)-Z*.962f,p+X*.010f+Y*(.105f*k)+Z*.962f,X,.0024f,0x17425A,true);
-            string[] names={"1  TECHNIKA","3  VĚŽ","2  KLIMA","5  ROZVADĚČ","6  RADAR","7  OBCHOD","4  MĚSTO"};
-            for(int i=0;i<7;i++)
-            {
-                int col=i==6?0:i%3-1;
-                int tint=i==6?White:col<0?Cyan:col>0?Orange:Mint;
-                Vector3 c=p+Z*(col*.63f)+Y*(i==6?.393f:i<3?.014f:-.367f)+X*.012f;
-                for(int s=-1;s<=1;s+=2)
-                {
-                    Mark(f,c+Z*.291f*s+Y*.151f,c+Z*.291f*s-Y*.151f,X,.011f,tint,true);
-                    Mark(f,c+Y*.151f*s-Z*.291f,c+Y*.151f*s+Z*.291f,X,.011f,tint,true);
-                }
-                f.Label(names[i],c+X*.009f+Y*.042f,i==0||i==3?.076f:.09f,tint,turn);
-                if(i==0)f.Label("VODA",c+X*.009f-Y*.063f+Z*.137f,.048f,Aqua,turn);
-            }
-            f.Label("PLÁN",p-Z*.64f+Y*.395f+X*.021f,.118f,White,turn);
-            f.Rod(p+Z*.545f+Y*.395f+X*.020f,p+Z*.545f+Y*.395f+X*.025f,.036f,Amber,true,12);
-            f.Label("TY",p+Z*.68f+Y*.395f+X*.021f,.093f,Amber,turn);
-            f.Label("VÝTAH",p+Z*.019f+Y*.357f+X*.021f,.048f,White,turn);
-            var marker=f.Part("Your location",Vector3.zero);
-            marker.Rod(X*.02f,X*.026f,.036f,Amber,true,12);
-            locator=marker.Root;
-        }
-
         // Spring steel supports, flexible cable runs, and fluorescent tube housings.
         // Everything stays in the corresponding chamber's existing static mesh.
         static void Utilities(Forge f,int side,int tint)
@@ -316,8 +276,7 @@ namespace Tempest
                     f.Rod(a,a+Y*.42f,.022f,Grey,false,8);
                 }
 
-                // Recessed plinth sockets feed paired braided supply lines. The left
-                // opening in the tower is kept free for the passenger lift.
+                // Keep the new left passage free of supply hoses.
                 if(side==0&&s<0)continue;
                 for(int k=0;k<2;k++)
                 {
@@ -612,6 +571,10 @@ namespace Tempest
                     Quad(a,a+3,a+2,a+1);
                 }
             }
+            var handSpace=transform.GetComponentInParent<Station>()?.Surfaces;
+            if(handSpace!=null&&handSpace.Enabled)
+                for(int j=1;j<path.Count;j++)
+                    handSpace.AddStatic(TouchShape.Cylinder(path[j-1],path[j],.102f));
             pipeMesh=new Mesh{name="Continuous pressure line"};
             pipeMesh.SetVertices(v); pipeMesh.SetUVs(0,uv); pipeMesh.SetTriangles(tris,0);
             pipeMesh.bounds=new Bounds(V(0,1.76f,z),V(20.3f,3.8f,2.4f));
@@ -804,13 +767,14 @@ namespace Tempest
             Digits(f,3,V(0,.014f,-4.75f),X,Z,.59f,Mint);
             for(int k=0;k<3;k++)
                 Chevron(f,V(0,.016f,-3.66f+k*.48f),Z,X,.45f,Mint);
-            // Mark the gap between the globe and the wall with the tower colour.
+            // The console can be bypassed on either side.
+            for(int side=-1;side<=1;side+=2)
             for(int s=-1;s<=1;s+=2)
             {
-                float x=2.55f+s*.43f;
+                float x=side*2.55f+s*.43f;
                 Mark(f,V(x,.012f,-2.31f),V(x,.012f,-.08f),Y,.058f,Joint);
                 Mark(f,V(x,.014f,-2.31f),V(x,.014f,-.08f),Y,.026f,Mint,true);
-                Chevron(f,V(2.55f,.015f,-1.92f+s*.153f),Z,X,.28f,Mint);
+                Chevron(f,V(side*2.55f,.015f,-1.92f+s*.153f),Z,X,.28f,Mint);
             }
         }
 
@@ -961,8 +925,7 @@ namespace Tempest
                 f.Box(plate+normal*.04f-Y*.876f,V(.048f,1.066f,2.235f),Slate);
                 f.Box(plate+normal*.059f-Y*.329f,V(.062f,.142f,2.237f),accent);
                 f.Box(plate+normal*.055f+Y*.519f,V(.056f,1.294f,2.233f),Gun);
-                if(entry && side<0) Blueprint(f,plate+Y*.519f+normal*.095f);
-                else if(entry) AwardPanel(f,plate+Y*.519f+normal*.095f);
+                if(entry && side>0) AwardPanel(f,plate+Y*.519f+normal*.095f);
                 else Digits(f,number,plate+Y*.54f+normal*.095f,right,Y,.834f,accent);
                 for(int s=-1;s<=1;s+=2)
                 {

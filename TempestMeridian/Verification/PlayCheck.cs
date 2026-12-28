@@ -51,9 +51,9 @@ namespace Tempest
 
         IEnumerator CheckTimeout()
         {
-            yield return new WaitForSecondsRealtime(135);
+            yield return new WaitForSecondsRealtime(220);
             if(checkEnded)yield break;
-            Debug.LogError("TEMPEST PLAY CHECK timed out after 135 seconds.");
+            Debug.LogError("TEMPEST PLAY CHECK timed out after 220 seconds.");
             Application.Quit(1);
         }
 
@@ -105,6 +105,7 @@ namespace Tempest
             // Keep the entire gesture in one frame so the real mouse cannot
             // interleave an accidental release between two synthetic samples.
             for(int j=1;j<=6;j++) Act(h,CheckRay(start+movement*(j/6f)),true);
+            if(id==Moisture)Draw(0);
             Act(h,CheckRay(start+movement),false);
             Require(h.Held<0 && !h.Down,"released control "+id);
         }
@@ -115,10 +116,19 @@ namespace Tempest
             bool configured=trial.TargetSet;
             for(int i=0;i<6;i++)
             {
-                Ray ray=CheckRay(instruments.SitePoint(i));
-                var h=hands[1]; Act(h,ray,false);Act(h,ray,true);Act(h,ray,false);
-                Require(trial.Sky.Target==target&&trial.TargetSet==configured,"preview a sector without moving the helm "+i);
+                var h=hands[1];
+                foreach(var pos in new[]{instruments.SitePoint(i),instruments.LabelPoint(i),instruments.BoardPoint(i)})
+                {
+                    Ray ray=CheckRay(pos);Act(h,ray,false);
+                    Require(h.Sector==i&&trial.Sky.Target==target&&trial.TargetSet==configured,"preview without retargeting "+i+" at "+pos);
+                }
             }
+        }
+        void TapSite(int index,bool label=false)
+        {
+            var h=hands[1];var aim=CheckRay(label?instruments.LabelPoint(index):instruments.SitePoint(index));
+            Act(h,aim,false);Act(h,aim,true);Act(h,aim,false);
+            Require(trial.TargetSet&&trial.Sky.Target==index,"tap selects sector "+index);
         }
         void CheckRadarScoring()
         {
@@ -127,12 +137,12 @@ namespace Tempest
             for(int i=0;i<2;i++)
             {
                 var sim=new RainTrial(false,0,new Career{Started=true,RadarTrained=true},0){Armed=true,Uncovered=true};
-                if(i==1){sim.Change(Wheel,.4f);sim.Drop(Wheel);}
+                if(i==1){sim.SelectSite(2);}
                 sim.Change(Heat,.65f);sim.Change(Moisture,.77f);sim.Change(Mist,.75f);
                 sim.Change(Release,1);sim.Drop(Release);
                 for(int frame=0;frame<160;frame++)sim.Tick(.05f,false,false);
                 Require(sim.Sim.Applied&&Forecast.Has(sim.Sim.ActiveMask,Forecast.Rain)&&!sim.AimConfirmed&&
-                    sim.Next==Wheel&&sim.Harvest==0&&sim.Progress==0&&!sim.AwaitingStop&&!sim.Over,
+                    sim.Next==RadarTarget&&sim.Harvest==0&&sim.Progress==0&&!sim.AwaitingStop&&!sim.Over,
                     i==0?"untargeted rain cannot water the field":"rain sent to the wrong sector cannot water the field");
             }
         }
@@ -286,7 +296,7 @@ namespace Tempest
         {
             float amount=target-trial.Setting(id);
             bool rotary=Rotary(id);
-            float width=id==Wheel?.74f:id==Ignition||id==Collar?.29f:.46f;
+            float width=id==Ignition||id==Collar?.29f:.46f;
             RayDrag(id,Rotate(spot,rotary?Vector3.right*(width*amount):Vector3.up*(RainTrial.Range(id)*amount)));
             if(id==Ignition||id==StopBar)return;
             Require(Mathf.Abs(trial.Setting(id)-target)<.012f,"control "+id+" at "+target);
@@ -379,6 +389,28 @@ namespace Tempest
             Require(verification && !xr && aligned && trial.Free && spot==2 && training==1&&!paused,"first visit opens interactive training");
             Require(Application.productName==GameTitle.Name&&Application.version==GameTitle.Version,
                 "player identity "+Application.productName+" "+Application.version);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-profileStation")>=0)
+            {
+                yield return ProfileStation();
+                checkEnded=true;
+                Debug.Log("TEMPEST PLAY CHECK COMPLETE. Errors: "+checkErrors);
+                Application.Quit(checkErrors==0?0:1);
+                yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-contactCheck")>=0)
+            {
+                yield return CheckSolids();
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-legacyCheck")>=0)
+                {
+                    for(int i=0;i<Career.PerCity;i++)career.Stars[i]=1;
+                    career.Unlocked=Career.PerCity;
+                    CheckControllers();
+                }
+                checkEnded=true;
+                Debug.Log("TEMPEST PLAY CHECK COMPLETE. Errors: "+checkErrors);
+                Application.Quit(checkErrors==0?0:1);
+                yield break;
+            }
             yield return Shot("01-look");
             Act(hands[1],CheckRay(signalPoint),true);
             Act(hands[1],CheckRay(signalPoint),false);
@@ -419,15 +451,36 @@ namespace Tempest
             float stopped=trial.Elapsed;
             yield return Shot("42-manual");
             var liveTrial=trial;
-            CheckKey(32);yield return null;Require(career.Muted,"sound control during training");
+            CheckKey(32);yield return null;
+            Require(career.Muted&&sounds.transform.Find("Evening Current").GetComponent<AudioSource>().mute,"master sound control includes music during training");
             CheckKey(32);
             CheckKey(202);yield return Shot("133-trigger");
             CheckKey(201);yield return Shot("134-grip");
-            CheckKey(201);yield return Shot("135-turn");
-            CheckKey(201);yield return Shot("136-walk");
+            var leverAt=practiceHandle.position;
+            Act(hands[1],CheckRay(leverAt),true);
+            Act(hands[1],CheckRay(leverAt-hud.up*.125f*practice.lossyScale.x),true);
+            Act(hands[1],CheckRay(leverAt),false);
+            Require(lessonStep==2,"mouse needs a drag on the practice handle");
+            yield return Shot("135-turn");
+            var wheelAt=practiceDial.position;
+            var arm=hud.up*PracticeRadius*practice.lossyScale.x;
+            Act(hands[1],CheckRay(wheelAt+arm),true);
+            Act(hands[1],CheckRay(wheelAt+Quaternion.AngleAxis(-58,hud.forward)*arm),true);
+            Act(hands[1],CheckRay(wheelAt),false);
+            Require(lessonStep==3,"mouse turns the practice rim");
+            yield return Shot("136-walk");
             CheckKey(200);Require(paused&&page==0&&trial==liveTrial&&trial.Elapsed==stopped,"controller lesson preserves the open game");
             CheckKey(88);yield return Shot("73-comfort");
             CheckVibration();
+            var bed=sounds.transform.Find("Evening Current").GetComponent<AudioSource>();
+            Require(bed.clip&&bed.loop&&bed.clip.length>105&&bed.clip.channels==2&&bed.clip.loadType==AudioClipLoadType.Streaming,"streamed stereo soundtrack");
+            Require(bed.isPlaying&&!bed.mute&&bed.timeSamples>0&&bed.volume>.01f,"audible music stream advances while looking at the manual");
+            foreach(int setting in new[]{1,2,0})
+            {
+                CheckKey(210);
+                Require(career.MusicLevel==setting&&Career.Load(career.Save()).MusicLevel==setting&&
+                    (setting!=2||bed.volume==0)&&!career.Muted,"music separate from effects "+setting);
+            }
             CheckKey(81);CheckKey(82);CheckKey(83);CheckKey(84);CheckKey(80);
             Require(!career.Smooth && career.LeftHand && career.SmallTurns && career.HeightOffset==-1 && career.Precise,"VR comfort toggles");
             CheckKey(81);CheckKey(82);CheckKey(83);CheckKey(85);CheckKey(80);
@@ -437,6 +490,7 @@ namespace Tempest
             CheckKey(18);
             Require(!paused,"resume from help");
             yield return Journey(4);
+            Require(bed.isPlaying&&bed.volume>.01f&&!bed.mute,"quiet music resumes after mute without restarting on travel");
             yield return Shot("51-generator");
             LiftLatch(Door);
             yield return new WaitForSecondsRealtime(.52f);
@@ -450,38 +504,68 @@ namespace Tempest
             float drillDeadline=Time.realtimeSinceStartup+4;
             while(PreparingDrill&&Time.realtimeSinceStartup<drillDeadline)yield return null;
             yield return RepairExercise(Cartridge,true);
-            Require(!paused&&spot==5&&career.Started&&!career.RadarTrained&&trial.Free&&trial.RadarLesson&&trial.Next==Wheel,
+            Require(!paused&&spot==5&&career.Started&&!career.RadarTrained&&trial.Free&&trial.RadarLesson&&trial.Next==RadarTarget,
                 "commissioning leads to practice at the real radar");
-            Require(trial.GoalSite==4&&trial.Sky.Target==3&&!trial.AimConfirmed,"practice starts one detent before the port");
+            Require(trial.GoalSite==4&&trial.Sky.Target==3&&!trial.AimConfirmed,"practice starts at the festival");
             yield return Shot("01-radar-practice");
             var relief=transform.Find("Observatory/Tower relief/Catchments");
+            for(int zone=0;zone<Front.Places.Length;zone++)
+            {
+                var demo=new RainTrial(true,zone,new Career{Started=true});
+                instruments.Draw(demo,0,Eye.transform,null,false);
+                for(int set=0;set<Front.Places.Length;set++)
+                    Require(relief.Find("Landmarks "+set).gameObject.activeSelf==(set==zone),"only the local landmark set visible "+zone+" / "+set);
+                for(int sector=0;sector<6;sector++)
+                {
+                    var text=relief.Find("Sector "+sector).GetComponentInChildren<UnityEngine.UI.Text>();
+                    Require(text.text==(sector+1)+"  "+demo.Site(sector)&&
+                        Vector3.Distance(text.transform.position,instruments.LabelPoint(sector))<.001f&&
+                        instruments.FingerSite(text.transform.position,out _)==sector&&demo.SelectSite(sector)&&demo.Sky.Target==sector,
+                        "registered local name and tap "+zone+" / "+demo.Site(sector));
+                }
+            }
+            instruments.Draw(trial,0,Eye.transform,null,false);
             var requested=relief.Find("Requested area");
             var windCourse=relief.Find("Isobar/Course");
             Require(requested.gameObject.activeInHierarchy&&!windCourse.gameObject.activeInHierarchy&&
                 Vector3.Distance(requested.position,instruments.SitePoint(trial.GoalSite))<.021f,
                 "radar lesson has one arrow, anchored over the requested sector");
-            Require(action.enabled&&action.text.Contains(trial.TurnDirection)&&phase.enabled&&
-                phase.text.Contains(trial.Site(trial.GoalSite).ToUpperInvariant()),"radar guide shows the turn direction and destination");
+            Require(action.enabled&&action.text.Contains("Klikni")&&phase.enabled&&
+                phase.text.Contains(trial.Site(trial.GoalSite).ToUpperInvariant()),"radar guide shows the click instruction and destination");
             CheckSectors();
+            // The verification player also renders the VR placement from the
+            // nominal eye height. Native stereo comfort is checked on device.
+            var eyeAtTable=Eye.transform.position;
+            var rotationAtTable=Eye.transform.rotation;
+            float normalFov=Eye.fieldOfView;
+            instruments.SetRadarReach(true);
+            Eye.fieldOfView=78;
+            Eye.transform.SetPositionAndRotation(new Vector3(0,1.60f,-4.04f),Quaternion.Euler(25,180,0));
+            FitGuide();
+            normal.gameObject.SetActive(false);
+            yield return Shot("01-radar-touch");
+            normal.gameObject.SetActive(true);
+            instruments.SetRadarReach(false);
+            Eye.fieldOfView=normalFov;
+            Eye.transform.SetPositionAndRotation(eyeAtTable,rotationAtTable);
+            FitGuide();
             OpenPage(Home);
             Require(!paused&&trial.RadarLesson,"tablet cannot bypass unfinished practice");
-            ClickPart(Wheel);
-            Require(trial.RadarLesson&&!career.RadarTrained&&!trial.AimConfirmed,"a radar tap cannot complete practice");
-            SetLever(Wheel,.4f);
-            Require(trial.Sky.Target==2&&trial.RadarLesson&&!career.RadarTrained&&!trial.AimConfirmed&&trial.Next==Wheel&&
-                messageUntil>Time.unscaledTime&&message==trial.WheelInstruction,
+            TapSite(2,true);
+            Require(trial.Sky.Target==2&&trial.RadarLesson&&!career.RadarTrained&&!trial.AimConfirmed&&trial.Next==RadarTarget&&
+                messageUntil>Time.unscaledTime&&message==trial.RadarInstruction,
                 "wrong sector keeps the lesson active");
-            SetLever(Wheel,trial.GoalSite*.2f);
+            TapSite(trial.GoalSite);
             yield return null;
             Require(!paused&&spot==5&&trial.Free&&!trial.RadarLesson&&career.RadarTrained&&Career.Load(career.Save()).RadarTrained,
-                "releasing over the port remembers radar training without opening the tablet");
+                "tapping the port remembers radar training without opening the tablet");
             Require(CompletedIn(0)==0&&trial.AimConfirmed,"practice confirms aim without mission credit");
             yield return Shot("01-radar-confirmed");
             Require(action.enabled&&action.text.Contains(TabletKey),"success prompts the tablet shortcut");
             CheckKey(4);CheckKey(203);
             Require(!paused&&trial.RadarLesson&&spot==5&&!trial.AimConfirmed&&career.RadarTrained,
                 "replay practice from help without resetting career training");
-            SetLever(Wheel,trial.GoalSite*.2f);
+            TapSite(trial.GoalSite);
             yield return null;
             Require(!trial.RadarLesson&&trial.AimConfirmed&&CompletedIn(0)==0&&!paused,"practice replay gives no mission credit");
             CheckKey(17);
@@ -506,46 +590,82 @@ namespace Tempest
                 career.RadarTrained&&career.Credits==credits&&CompletedIn(0)==0,"skip restores idle power and map without changing progress");
             liveTrial=trial;stopped=trial.Elapsed;
             yield return Shot("02-route");
+            var layout=new TextGenerator();
+            bool Fits(UnityEngine.UI.Text label,int minimum)
+            {
+                var bounds=label.rectTransform.rect.size;
+                var settings=label.GetGenerationSettings(bounds);
+                settings.resizeTextForBestFit=false;settings.fontSize=minimum;
+                settings.verticalOverflow=VerticalWrapMode.Overflow;
+                float height=layout.GetPreferredHeight(label.text,settings)/label.pixelsPerUnit;
+                if(height>bounds.y+1)Debug.Log("SIZE "+label.text+" "+height+"/"+bounds.y);
+                return height<=bounds.y+1;
+            }
             for(int i=0;i<10;i++)
             {
                 CheckKey(130+i);
                 Require(page==Region&&chapter==i,"browse city "+i);
+                Require(keys.Exists(k=>k.id==213&&Visible(k))==(i==0),"free access respects route "+i);
                 for(int m=0;m<5;m++)
                 {
                     CheckKey(40+m);
-                    Require(page==Brief&&selectedJob==i*5+m,"pick mission "+selectedJob);
+                    Require(page==Region&&selectedJob==i*5+m,"pick mission "+selectedJob);
                     Require(keys.Exists(k=>k.id==36&&Visible(k))==(i==0),"launch availability "+selectedJob);
                     if(i==1&&m==1)yield return Shot("03-locked");
-                    CheckKey(126);
+                    refresh=0;Guide();
+                    Require(page==Region&&routeRows[m].stripe.enabled,"in-place selection "+m);
+                    Require(Fits(townPlace,30)&&Fits(townTitle,30)&&Fits(routeRows[m].title,25)&&
+                        Fits(missionGoal,26)&&Fits(missionMessage,23)&&Fits(missionLimit,26),
+                        "readable city, mission and timer on a single screen "+selectedJob);
                 }
                 CheckKey(122);
             }
             CheckKey(130);yield return Shot("04-porto");
-            CheckKey(40);yield return Shot("05-brief");
+            CheckKey(213);
+            Require(!paused&&trial.Playground&&!trial.Timed&&spot==5&&trial.Next==RadarTarget&&trial.Allowed(Release),"launch free weather at the radar");
+            TapSite(1,true);
+            Require(trial.Sky.Target==1&&trial.Next<0&&CompletedIn(0)==0&&career.Credits==credits,"free play aims without a mission payment");
+            var playingFree=trial;
+            CheckKey(17);CheckKey(130);CheckKey(213);
+            Require(!paused&&trial==playingFree,"return to existing free play without losing weather");
+            yield return Shot("77-volna-hra");
+            CheckKey(17);CheckKey(130);liveTrial=trial;stopped=trial.Elapsed;
+            CheckKey(44);yield return Shot("05-brief");CheckKey(40);
             Require(trial==liveTrial&&trial.Free&&trial.Elapsed==stopped,"no preview launches the generator");
             CheckKey(36);
             Require(trial.Guided&&!paused&&trial.Job==0&&trial.GoalSite==0&&trial.Sky.Target==1&&!trial.TargetSet&&
-                trial.Assisted&&!trial.Timed&&spot==5&&trial.Next==Wheel,"first mission starts at radar with guidance but no automatic aim");
+                trial.Assisted&&!trial.Timed&&spot==5&&trial.Next==RadarTarget,"first mission starts at radar with guidance but no automatic aim");
             yield return Shot("06-first-radar");
             CheckRadarScoring();
             liveTrial=trial;
+            CheckKey(17);CheckKey(130);CheckKey(213);
+            Require(page==ConfirmSwitch&&pendingPlay==0&&trial==liveTrial,"ask before replacing a live mission with free play");
+            CheckKey(123);
+            Require(!paused&&trial==liveTrial&&trial.Guided&&pendingPlay<0,"cancel free play keeps the attempt");
             CheckKey(17);CheckKey(130);CheckKey(44);CheckKey(36);
             Require(page==ConfirmSwitch&&trial==liveTrial,"explicit confirmation before switching");
             CheckKey(123);
             Require(!paused&&trial==liveTrial,"stay on task");
             CheckKey(17);CheckKey(125);yield return Shot("06-current");CheckKey(62);
-            Require(!paused&&trial==liveTrial&&trial.Next==Wheel&&!trial.TargetSet,"quick resume preserves the radar task");
-            ClickPart(Wheel);
-            RayDrag(Wheel,Rotate(5,Vector3.right*.025f));
-            Require(!trial.TargetSet&&!trial.AimConfirmed&&trial.Next==Wheel&&trial.Sky.Target==1,"tap and partial turn cannot confirm the field");
-            SetLever(Wheel,trial.GoalSite*.2f);
-            Require(trial.TargetSet&&trial.AimConfirmed&&trial.Sky.Target==trial.GoalSite&&trial.Next!=Wheel,
-                "release over the field advances to the climate controls");
+            Require(!paused&&trial==liveTrial&&trial.Next==RadarTarget&&!trial.TargetSet,"quick resume preserves the radar task");
+            CheckSectors();
+            TapSite(trial.GoalSite,true);
+            Require(trial.TargetSet&&trial.AimConfirmed&&trial.Sky.Target==trial.GoalSite&&trial.Next!=RadarTarget,
+                "tapping the field label advances to the climate controls");
             Require(messageUntil>Time.unscaledTime&&message.Contains(trial.Site(trial.GoalSite)),"confirmation names the selected field");
             yield return Journey(1);
             SetLever(Heat,.65f);
             SetLever(Moisture,.77f);
             Require(trial.Next==Mist,"humidity set");
+            var hubDisplay=System.Array.Find(climate.GetComponentsInChildren<UnityEngine.UI.Text>(true),x=>x.name=="Humidity on spindle");
+            Require(hubDisplay&&hubDisplay.enabled&&hubDisplay.text==trial.Sim.Dial[1]+"%","axle readout matches rounded sensor value");
+            var savedEye=Eye.transform.position;var savedRotation=Eye.transform.rotation;
+            var hub=trial.Point(Moisture);
+            Eye.transform.position=hub+new Vector3(0,.24f,-.64f);Eye.transform.LookAt(hub);FitGuide();
+            normal.gameObject.SetActive(false);
+            yield return Shot("43-humidity");
+            normal.gameObject.SetActive(true);
+            Eye.transform.SetPositionAndRotation(savedEye,savedRotation);FitGuide();
             SetLever(Mist,.75f);
             SetLever(Blower,.3f);
             Require(trial.Next==Cover && !trial.Sim.Applied,"climate staged until discharge");
@@ -591,9 +711,28 @@ namespace Tempest
             float until=Time.realtimeSinceStartup+9;
             while(!trial.AwaitingStop&&Time.realtimeSinceStartup<until)yield return null;
             SetLever(StopBar,1);yield return null;
-            Require(trial.Won&&trial.Stars==3&&!paused&&spot==2&&CompletedIn(0)==1,"no result teleport or forced tablet");
+            Require(trial.Won&&trial.Stars==3&&spot==2&&CompletedIn(0)==1,"no result teleport");
             yield return Shot("07-earned");
-            CheckKey(17);CheckKey(130);yield return Shot("08-stars");
+            yield return new WaitForSecondsRealtime(1.02f);
+            var paid=career.Credits;
+            var ticket=career.LastReceipt;
+            Require(ReadingReceipt&&!ReceiptBusy&&career.HasReceipt&&ticket.Job==0&&ticket.Closing==paid&&
+                ticket.Score==trial.FinalScore&&ticket.Reward==trial.Task.Reward&&receiptRoot.gameObject.activeInHierarchy,
+                "result automatically opens an itemized receipt");
+            CheckSuggestions();
+            yield return Shot("78-uctenka");
+            CheckKey(215);yield return Shot("78-rozpis");
+            Require(receiptDetail.gameObject.activeInHierarchy&&!receiptSummary.gameObject.activeInHierarchy&&
+                ticketValues[1,1].text==Signed(ticket.Reward)&&ticketValues[1,2].text==Signed(ticket.DiscoveryPay)&&
+                ticketWallet.text.Contains(ticket.Closing.ToString()),"one detail view reconciles the wallet");
+            CheckKey(215);CheckKey(216);yield return Shot("78-dalsi-mise");
+            Require(page==Region&&paused&&selectedJob==1&&trial.Won&&career.Credits==paid,
+                "suggest an unfinished job without spending credits or starting its timer");
+            CheckKey(18);
+            Require(!paused&&trial.Won&&career.Credits==paid,"receipt close does not repay");
+            CheckKey(17);CheckKey(214);
+            Require(ReadingReceipt&&career.LastReceipt==ticket&&receiptMode==0&&career.Credits==paid,"open the same ticket again from the map");
+            CheckKey(218);yield return Shot("08-stars");
             // First city completion itself is tested by RouteSimulationChecks.
             // Set up four additional rated rows to exercise the newly unlocked UI.
             for(int job=1;job<5;job++){career.Stars[job]=1+(job%3);career.Settle(job,true,career.Stars[job],0);}
@@ -601,7 +740,7 @@ namespace Tempest
             CheckKey(122);yield return Shot("09-unlocked");
             CheckKey(131);yield return Shot("10-mountain");
             CheckKey(41);yield return Shot("11-deadline");CheckKey(36);
-            Require(!paused&&trial.Job==6&&trial.Timed&&trial.Next==Wheel&&!trial.Assisted&&spot==5,"second city uses manual radar and a deadline");
+            Require(!paused&&trial.Job==6&&trial.Timed&&trial.Next==RadarTarget&&!trial.Assisted&&spot==5,"second city uses manual radar and a deadline");
             yield return Shot("12-radar");
             CheckSectors();CheckKey(17);CheckKey(125);
             float left=trial.Remaining;
@@ -610,8 +749,14 @@ namespace Tempest
             CheckKey(63);yield return Shot("13-tip");
             Require(paused&&trial.Assisted&&activeTip.text==trial.Task.Hint,"opt in to help");
             CheckKey(62);
-            CheckKey(17);CheckKey(130);CheckKey(44);CheckKey(36);CheckKey(124);
-            Require(!paused&&trial.Job==4&&level==0&&!trial.TargetSet&&spot==5&&trial.Next==Wheel,"switch and replay requires a fresh aim");
+            var sameMission=trial;
+            CheckKey(17);CheckKey(214);CheckKey(217);
+            Require(paused&&page==Home&&sameMission==trial&&left==trial.Remaining,"older receipt cannot restart a different active mission");
+            CheckKey(130);CheckKey(44);CheckKey(36);CheckKey(124);
+            Require(!paused&&trial.Job==4&&level==0&&!trial.TargetSet&&spot==5&&trial.Next==RadarTarget,"switch and replay requires a fresh aim");
+            // Exercise a failed deadline and a low-star replay on a disposable
+            // profile so the later store test sees its original wallet.
+            yield return CheckTicketOutcomes();
             var routeBeforeShop=career;
             career=Career.Load(career.Save());
             Begin(true,0);
@@ -620,7 +765,31 @@ namespace Tempest
             yield return CheckStore();
             career=routeBeforeShop;Begin(true,0);
             yield return Journey(2);
-            CheckKey(17);CheckKey(65);CheckKey(22);yield return Shot("15-atlas");CheckKey(18);
+            CheckKey(17);CheckKey(65);CheckKey(22);
+            for(int s=0;s<3;s++)
+            {
+                CheckKey(160+s);refresh=0;Guide();
+                if(s==0)yield return Shot("15-atlas");
+                else yield return Shot("15-atlas-"+(s+1));
+                Require(thumbnails.gameObject.activeInHierarchy&&!weatherPreview.enabled,
+                    "illustrations only on the current atlas page "+s);
+                for(int slot=0;slot<10;slot++)
+                {
+                    int item=s*10+slot;
+                    var icon=prints[slot];
+                    Require(icon.texture!=null&&icon.uvRect==WeatherUv(item)&&
+                        discovered[slot].gameObject.activeSelf==Forecast.Has(career.Found,item),
+                        "illustration and discovery status "+item);
+                    Ray ray=CheckRay(icon.rectTransform.position);
+                    Require(FindButton(ray,out _)==150+slot,"full image is tappable "+item);
+                    CheckKey(150+slot);refresh=0;Guide();
+                    Require(page==2&&recipe==item&&weatherPreview.enabled&&weatherPreview.uvRect==icon.uvRect&&
+                        !thumbnails.gameObject.activeSelf&&copy.text.Length>0,"correct enlarged illustration "+item);
+                    if(item==2||item==23||item==29)yield return Shot("15-detail-"+item);
+                    CheckKey(39);refresh=0;Guide();
+                }
+            }
+            CheckKey(18);
             float wind=trial.Sky.Wind,heading=trial.Sky.Heading;
             trial.Sky.Wind=0;Draw(0);
             Require(!windCourse.gameObject.activeInHierarchy&&!requested.gameObject.activeInHierarchy,
@@ -645,18 +814,539 @@ namespace Tempest
             Require(Vector3.Distance(feet,Stand(2))<.05f,"walk back from the window to the console");
             Require(Passable(new Vector3(2.55f,0,-3.18f),new Vector3(2.55f,0,.4f))
                 && Passable(new Vector3(2.55f,0,.4f),new Vector3(0,0,.4f))
-                && !Passable(Stand(2),new Vector3(0,0,.4f))&&!ClearAisle(-2.51f,-1.45f)&&!ClearAisle(0,.84f),
-                "blink path at the window respects the glass, console and lift");
+                && !Passable(Stand(2),new Vector3(0,0,.4f))&&ClearAisle(-2.51f,-1.45f)&&!ClearAisle(0,.84f),
+                "blink path at the window respects glass and console");
+            Require(!transform.Find("Facility utilities/Panorama lift")&& !relief.parent.Find("Wind helm"),
+                "no tower elevator or radar helm");
+            Walk(Vector2.left,2.55f/3.2f);Walk(Vector2.up,2);
+            Require(feet.z>.43f&&feet.x< -2.4f&&Passable(new Vector3(-2.55f,0,-3.18f),new Vector3(-2.55f,0,.4f)),
+                "left passage open to walking and teleporting");
+            yield return Shot("16-window-left");
+            Walk(Vector2.down,(feet.z-Stand(2).z)/3.2f);Walk(Vector2.right,2.55f/3.2f);
+            yield return CheckOutcomes();
             try { CheckControllers(); }
             catch(Exception e) { Debug.LogException(e); }
+            if(checkErrors==0)yield return CheckHandViews();
+            yield return CheckSolids();
             checkEnded=true;
             Debug.Log("TEMPEST PLAY CHECK COMPLETE. Errors: "+checkErrors);
             Application.Quit(checkErrors==0?0:1);
         }
 
+        void CheckSuggestions()
+        {
+            var original=career;
+            try
+            {
+                career=new Career{Started=true};
+                var won=new MissionReceipt{Won=true,Job=4};
+                for(int i=0;i<5;i++)career.Stars[i]=1;
+                career.Stars[1]=0;
+                Require(SuggestedJob(won)==1,"wrap around to an unfinished earlier row");
+                career.Stars[1]=2;
+                Require(SuggestedJob(won)==5,"after all five suggest the first unlocked mission");
+                for(int i=5;i<13;i++)career.Stars[i]=1;
+                Require(SuggestedJob(won)==13,"replay skips completed cities without losing progress");
+                for(int i=13;i<Career.MissionCount;i++)career.Stars[i]=3;
+                Require(SuggestedJob(won)<0&&SuggestedJob(new MissionReceipt{Won=true,Job=49})<0,
+                    "an all-complete map does not suggest a phantom mission");
+            }
+            finally{career=original;}
+        }
+        IEnumerator CheckTicketOutcomes()
+        {
+            var route=career;
+            career=Career.Load(career.Save());
+            Begin(false,0,0);
+            trial.SelectSite(0);trial.Armed=trial.Uncovered=true;
+            trial.Change(Heat,.65f);trial.Change(Moisture,.75f);trial.Change(Mist,.75f);
+            for(int i=0;i<130;i++)trial.Tick(.05f,false,false);
+            trial.Change(Release,1);trial.Drop(Release);
+            for(int i=0;i<146;i++)trial.Tick(.05f,false,false);
+            Require(trial.AwaitingStop,"replay reaches the stop phase");
+            trial.Harm=42;trial.Damage=26;trial.Sim.UsedWater=194;
+            trial.Change(StopBar,1);trial.Drop(StopBar);
+            yield return new WaitForSecondsRealtime(1.25f);
+            var repeat=career.LastReceipt;
+            Require(ReadingReceipt&&repeat.Repeat&&repeat.Stars==1&&repeat.Reward==trial.Task.Reward/3&&
+                career.Stars[0]==3&&ticketTip.text.Contains("škody")&&ticketTip.text.Contains("spotřeba"),
+                "lower replay explains its star and pays the integer third");
+            yield return Shot("78-opakovani");
+            CheckKey(217);
+            Require(!paused&&trial.Job==0&&trial.Guided&&!trial.TargetSet,"retry starts the same job from the radar");
+            CheckKey(17);CheckKey(131);CheckKey(213);CheckKey(124);
+            Require(trial.Playground&&level==1&&!paused,"confirm changing to an unlocked free city");
+            Begin(false,1,6);
+            trial.Elapsed=trial.Task.Limit-.025f;
+            int startBalance=career.Credits;
+            yield return new WaitForSecondsRealtime(1.33f);
+            Require(trial.Failed&&ReadingReceipt&&!ReceiptBusy&&career.HasReceipt&&career.LastReceipt.Job==6&&
+                !career.LastReceipt.Won&&career.LastReceipt.Net==0&&career.Credits==startBalance&&
+                ticketTotals[0].text=="0"&&ticketTag.text.Contains("ČAS VYPRŠEL"),"deadline shows a zero-score receipt automatically");
+            yield return Shot("78-cas");
+            CheckKey(218);
+            Require(paused&&chapter==1&&page==Region,"go to the correct region after a timeout");
+            CheckKey(18);
+            career=route;
+        }
         void ClickControl(int id)
         {
             var h=hands[1];var aim=CheckRay(trial.Point(id));Act(h,aim,false);Act(h,aim,true);Act(h,aim,false);
+        }
+
+        // Drive the real mission and weather models at a fixed timestep, with the
+        // live Update loop suspended. No command in this fixture touches PlayerPrefs.
+        IEnumerator CheckOutcomes()
+        {
+            enabled=false;
+            var saved=career;
+            var savedFov=Eye.fieldOfView;
+            hud.gameObject.SetActive(false);
+            void Scene(int job)
+            {
+                career=new Career{Started=true,RadarTrained=true,RepairTrained=true};
+                Begin(false,job/Career.PerCity,job);
+                Arrive(2);
+                trial.SelectSite(trial.GoalSite);
+                trial.Armed=trial.Uncovered=true;
+                trial.Sound=null;
+                trial.Alert=null;
+            }
+            void View(Vector3 from,Vector3 to,float degrees)
+            {
+                Eye.transform.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));
+                Eye.fieldOfView=degrees;
+            }
+            void Step(int frames)
+            {
+                for(int i=0;i<frames;i++)
+                {
+                    trial.Tick(.05f,false,false);
+                    Draw(.05f);
+                }
+            }
+            void Pull(float heat,float wet,float cloud,float wind)
+            {
+                trial.Change(Heat,heat);trial.Change(Moisture,wet);
+                trial.Change(Mist,cloud);trial.Change(Blower,wind);
+                trial.Change(Release,1);trial.Drop(Release);
+                Require(trial.Sim.Applied&&trial.AimConfirmed,"live release for city response "+trial.Job);
+            }
+            try
+            {
+                var fast=new RainTrial(false,0,new Career{Started=true,Installed=1,RadarTrained=true},0){Armed=true,Uncovered=true};
+                bool shortAudio=false;
+                fast.Sound=cue=>shortAudio|=cue=="fastRelease";
+                fast.Change(Release,1);fast.Drop(Release);
+                for(int i=0;i<67;i++)fast.Tick(.01f,false,false);
+                fast.Tick(.0005f,false,false);
+                Require(shortAudio&&fast.Recoil>.96f&&fast.Sim.Transition==0,"upgraded dynamo advances both audio and the impact");
+                fast.Shutdown();fast.Tick(.05f,false,false);
+                Require(fast.Sky.LaunchClock>5&&fast.Sky.Burst==0&&fast.Recoil==0,"shutdown clears the effect immediately");
+                fast=new RainTrial(false,0,new Career{Started=true,RadarTrained=true},0){Armed=true,Uncovered=true};
+                fast.Sim.Energy=0;fast.Tick(.03f,false,false);
+                fast.Change(Release,1);outlet.Draw(fast,.05f);
+                Require(!outlet.LitCheck&&outlet.LitCross&&fast.Blackout&&fast.Repair==Lamp&&fast.Lever==0,
+                    "complete discharge locks the handle and shows the service interlock");
+                fast.Startup();
+                Require(!fast.Sim.Charging&&fast.Blackout&&!fast.Sim.Started,"key cannot bypass a complete outage");
+                fast=new RainTrial(false,0,new Career{Started=true,RadarTrained=true},0){Armed=true,Uncovered=true};
+                fast.Sim.Energy=1;fast.Change(Release,1);outlet.Draw(fast,.05f);
+                Require(!outlet.LitCheck&&outlet.LitCross&&fast.ReleaseIssue.Contains("baterii")&&fast.Next==Ignition,
+                    "low battery shows a physical interlock and sends the player to the key");
+                fast.Drop(Release);fast.Tick(.03f,false,false);
+                Require(!fast.Sim.Applied&&fast.ReleaseTime>5&&fast.Recoil==0,"low battery cannot cause a false impact");
+                fast.Change(Ignition,1);fast.Drop(Ignition);
+                for(int i=0;i<20;i++)fast.Tick(.05f,false,false);
+                Require(fast.Sim.Charging&&fast.Sim.Energy>=9&&fast.Lever==0,"key recharges a running station below the release threshold");
+                fast.Change(Moisture,.75f);fast.Change(Mist,.75f);
+                fast.Sim.Water=0;fast.Change(Release,1);outlet.Draw(fast,.05f);
+                Require(!outlet.LitCheck&&outlet.LitCross&&fast.ReleaseIssue.Contains("vodu"),"empty tank blocks rain");
+                fast.Sim.Water=44;fast.Armed=false;outlet.Draw(fast,.05f);
+                Require(!outlet.LitCheck&&outlet.LitCross,"safety lock never shows a green tick");
+                fast.Armed=true;outlet.Draw(fast,.05f);
+                Require(!fast.Sim.Applied&&outlet.LitCross,"restoring water or arming a blocked pull cannot cause ignition");
+                fast.Drop(Release);
+                for(int i=0;i<20;i++)fast.Tick(.05f,false,false);
+                fast.Change(Release,ReleaseCatch-.01f);
+                Require(!fast.Sim.Applied,"short stroke cannot launch");
+                fast.Change(Release,ReleaseCatch);outlet.Draw(fast,.05f);
+                Require(outlet.LitCheck&&!outlet.LitCross&&fast.Sim.Applied&&fast.Sim.Changes==1,"immediate ignition at the physical catch");
+                float after=fast.Sim.UsedEnergy;
+                for(int i=0;i<20;i++)fast.Change(Release,ReleaseCatch+(i%2==0?-.03f:.03f));
+                fast.Drop(Release);
+                Require(fast.Sim.Changes==1&&after==fast.Sim.UsedEnergy,"held detent jitter cannot double charge");
+                fast.Change(StopBar,StopCatch-.01f);
+                Require(fast.Sim.Applied,"shallow STOP cannot cut the generator");
+                fast.Change(StopBar,StopCatch);
+                Require(!fast.Sim.Applied&&fast.Trip>0,"instant stop at the detent");
+                for(int i=0;i<20;i++)fast.Tick(.05f,false,false);
+                fast.Change(Release,1);
+                Require(!fast.Sim.Applied,"held STOP is an interlock for the other hand");
+                fast.Drop(StopBar);fast.Drop(Release);
+                Require(!fast.Sim.Applied,"clearing STOP cannot auto-start the generator");
+                var plate=outlet.transform.Find("Lightning module blank");
+                Require(plate&&plate.gameObject.activeSelf,"covered lightning control before purchase");
+                fast.Book.Installed|=1<<3;outlet.Draw(fast,.05f);
+                Require(!plate.gameObject.activeSelf&&!fast.Allowed(Charge),"uncovered module still needs the cable");
+                fast.Coil=true;outlet.Draw(fast,.05f);
+                Require(fast.Allowed(Charge),"lightning control active with module and cable");
+                Scene(0);
+                boardDue=0;
+                Step(14);
+                Require(relay.enabled&&feedFrame==Time.frameCount&&capturedSite==trial.GoalSite&&viewfinder.texture==relay.targetTexture,
+                    "same-frame updates preserve the first camera sample for the new mission");
+                Require(objective.text.StartsWith("Pole\n")&&!payment.text.Contains("%"),"first mission shows only the irrigation percentage");
+                Arrive(1);
+                View(trial.Point(Moisture)+new Vector3(0,.201f,-.613f),trial.Point(Moisture),63);
+                trial.Change(Heat,.65f);
+                Draw(.05f);
+                Require(trial.Next==Moisture&&dialBand.enabled&&markedDial==Moisture&&fromMark==70&&toMark==85&&
+                    dialBand.sharedMaterial==amberBand,"humidity guidance follows the current objective");
+                yield return Shot("75-humidity-band");
+                Monitor();
+                Require(!relay.enabled,"preview camera sleeps after rendering one frame");
+                assistedGrip=Moisture;hands[1].Held=Moisture;
+                trial.Change(Moisture,.765f);Draw(.05f);
+                Require(dialBand.enabled&&markedDial==Moisture&&dialBand.sharedMaterial==greenBand,
+                    "accepted range remains on the held wheel");
+                yield return Shot("75-humidity-hit");
+                hands[1].Held=-1;Draw(.05f);
+                Require(markedDial==Mist,"only the next instrument lights after release");
+                career.HideHints=true;Draw(.05f);
+                Require(!dialBand.enabled,"switching hints off hides the target band");
+                career.HideHints=false;
+                Arrive(2);Draw(.05f);
+                View(new Vector3(-1.25f,1.93f,1.285f),new Vector3(-1.99f,.42f,3.04f),56);
+                Require(city.FieldVigour<.14f&&city.FieldWater==0,"dry crop before rain");
+                yield return Shot("75-field-dry");
+                Pull(.65f,.77f,.75f,.15f);
+                Step(26);trial.Tick(.043f,false,false);Draw(.043f);
+                var p0=Eye.transform.position;
+                Require(trial.Recoil>.9f && Mathf.Abs(trial.ReleaseTime-ImpactAt)<.01f,"impact coincides with weather formation");
+                PreviewImpact();
+                Require((Eye.transform.position-p0).magnitude>.012f,"desktop impact is visible");
+                RestorePreview();
+                Require(Vector3.Distance(Eye.transform.position,p0)<.00001f&&DesktopImpulse(ImpactAt,true,false)==Vector3.zero&&
+                    DesktopImpulse(ImpactAt,false,true)==Vector3.zero&&DesktopImpulse(ImpactAt+.49f,false,false)==Vector3.zero,
+                    "no XR camera displacement, preview option and complete reset");
+                Step(101);
+                Require(city.FieldVigour>.91f&&city.FieldWater<.03f&&trial.AwaitingStop,"three rows green at the stop target");
+                yield return Shot("75-field-green");
+                View(new Vector3(.73f,1.69f,-.89f),new Vector3(-.72f,1.18f,6.91f),65);
+                Require(shiftDetails.Condensation>.31f&&shiftDetails.Frost==0,"liquid rain beads reach the window");
+                yield return Shot("75-rain-on-glass");
+                Step(130);
+                Require(city.FieldWater>.71f&&city.FieldVigour<.62f,"excess irrigation fills the furrows and bends plants");
+                View(new Vector3(-1.25f,1.93f,1.285f),new Vector3(-1.99f,.42f,3.04f),56);
+                yield return Shot("75-field-flood");
+                trial.Shutdown();Draw(.05f);
+                Require(trial.Recoil==0 && !trial.Sim.Applied && trial.ReleaseTime>5,"stop cannot replay launch");
+                Scene(1);
+                View(new Vector3(.29f,1.28f,11.31f),new Vector3(-.13f,.616f,13.11f),53);
+                Step(73);
+                Require(trial.Sky.WildRain>.26f&&city.FestivalVisitors==0,"rain clears the festival square");
+                yield return Shot("75-festival-shelter");
+                Pull(.67f,.25f,.10f,.12f);
+                Step(241);
+                Require(trial.Won&&city.FestivalVisitors>=4,"residents return to the festival in sunshine");
+                yield return Shot("75-festival-sun");
+                Scene(2);
+                View(new Vector3(-1.41f,2.77f,2.58f),new Vector3(-1.14f,1.59f,9.43f),53);
+                Step(30);float dark=city.GridPower;
+                yield return Shot("75-turbines-off");
+                Pull(.65f,.2f,.17f,.83f);
+                Step(141);float midway=city.GridPower;
+                Step(168);
+                Require(trial.Won&&dark<.08f&&midway>dark+.1f&&midway<.88f&&city.GridPower>.94f,
+                    "wind restores multiple circuits in sequence");
+                yield return Shot("75-turbines-on");
+                Scene(5);
+                View(new Vector3(.26f,2.681f,8.29f),new Vector3(-.61f,2.172f,15.542f),47);
+                Step(14);
+                Require(city.PisteCover<.02f&&city.Skiers==0,"piste closed without powder");
+                yield return Shot("75-piste-closed");
+                Pull(.063f,.84f,.82f,.16f);
+                Step(145);
+                Require(city.PisteCover>.13f&&city.PisteCover<.89f,"snow travels up the piste");
+                Step(203);
+                Require(trial.Won&&city.PisteCover>.96f&&city.Skiers==3,"three skiers after safe snowfall");
+                yield return Shot("75-piste-open");
+                View(new Vector3(.53f,1.672f,-1.522f),new Vector3(.23f,1.921f,8.189f),66);
+                Require(shiftDetails.Frost>.67f,"rim crystals accumulate in cold conditions");
+                yield return Shot("75-ice-on-glass");
+                trial.Sky.Wind=.94f;trial.Sky.Center=Front.Sites[3];
+                Draw(.05f);
+                Require(city.Skiers==0,"skiers leave the piste during high winds");
+                Scene(15);
+                View(new Vector3(3.43f,1.82f,4.42f),new Vector3(4.14f,.661f,6.86f),54);
+                Step(158);
+                Require(shiftDetails.Frost<.08f,"window thaws after returning to warm weather");
+                float peak=0;
+                for(int k=0;k<81;k++)
+                {
+                    trial.Sky.Wind=.95f;trial.Sky.Center=new Vector2(4,6.72f);
+                    Draw(.05f);peak=Mathf.Max(peak,city.WaveRoll);
+                }
+                Require(peak>6.2f,"regatta rolls in local wind");
+                yield return Shot("75-regatta");
+
+                // One weather release. A front changes the true wind, not the
+                // position of the physical slider, until the player reacts.
+                Scene(26);
+                Pull(.66f,.2f,.15f,.7f);
+                Step(159);
+                Require(trial.NeedsTrim&&trial.Next==Blower&&trial.Sim.Live[Forecast.Wind]==100&&
+                    trial.Sim.Dial[Forecast.Wind]==70&&trial.HoldTime==0,"gust separates wind from the physical slider");
+                int releases=trial.Sim.Changes;
+                trial.Change(Moisture,.31f);
+                Step(8);
+                Require(trial.NeedsTrim&&trial.Sim.Live[Forecast.Wind]==100&&trial.HoldTime==0,"unrelated dials cannot cancel a gust");
+                hud.gameObject.SetActive(true);
+                Arrive(1);FitGuide();refresh=0;Draw(.05f);
+                Require(DispatchText(Blower).Contains("40")&&trial.Advice.Contains("50")&&readings[3].text=="100 %",
+                    "gust sensor shows actual wind and guidance persists at the climate controls");
+                yield return Shot("78-poryv");
+                trial.Change(Blower,.4f);
+                Step(1);
+                Require(!trial.NeedsTrim&&trial.Sensor(Forecast.Wind)==40&&trial.Sim.Live[Forecast.Wind]==40&&trial.Sim.Changes==releases,
+                    "live wind trim works without another launch");
+                Step(132);
+                Require(trial.Won&&trial.Sim.Changes==releases,"finish the gust mission with exactly one release");
+                var monitorImage=districtImage;
+                Scene(0);
+                Require(districtImage==monitorImage&&relay.targetTexture==monitorImage&&capturedRegion==0,
+                    "one monitor texture survives switching locations and captures the new location");
+                career.Installed=255;
+                Draw(.05f);
+                Vector3 connect=Rotate(2,Target(Jumper)-Base(Jumper));
+                RayDrag(Jumper,connect);
+                Require(trial.Coil&&trial.Allowed(Charge),"desktop plugs the coil into its powered socket");
+                trial.Change(Charge,.71f);
+                ClickControl(Jumper);
+                Require(trial.Coil&&trial.Setting(Charge)>.7f,"a click never disconnects the coil");
+                RayDrag(Jumper,-connect);
+                Require(!trial.Coil&&!trial.Allowed(Charge)&&trial.Setting(Charge)==0&&trial.Local(Jumper)==Base(Jumper),
+                    "desktop drags the cable back to its insulated holder");
+                Begin(true,0,0,true);
+                trial.Armed=trial.Uncovered=true;
+                trial.SelectSite(0);
+                trial.Fit(Jumper,true);
+                trial.Change(Charge,.9f);
+                Pull(.65f,.8f,.8f,.7f);Step(32);
+                Require(trial.Sim.Live[Forecast.Field]>=85&&Forecast.Has(trial.Sim.ActiveMask,Forecast.Storm),
+                    "charged release reaches an active storm");
+                trial.Fit(Jumper,false);
+                Require(!trial.Coil&&trial.Sim.Live[Forecast.Field]==0&&trial.Sim.Dial[Forecast.Field]==0&&
+                    !trial.Sim.Applied&&!trial.AwaitingStop&&!trial.Won&&trial.Sky.Burst==0,
+                    "live disconnect cancels a charged release without completing a STOP objective");
+                Step(25);
+                trial.Fit(Jumper,true);
+                Pull(.65f,.75f,.75f,.2f);Step(32);
+                trial.Fit(Jumper,false);
+                Require(!trial.Coil&&trial.Sim.Applied&&Forecast.Has(trial.Sim.ActiveMask,Forecast.Rain),
+                    "park the cable during ordinary rain without stopping the shower");
+                Require(Resources.Load<Texture2D>("Rime")!=null,"crystal texture embedded");
+                foreach(var asset in new[]{"Frost","Dew","PlantGlass","WorkshopSteel","HorizonCity"})
+                {
+                    var shader=Resources.Load<Shader>(asset);
+                    Require(shader&&shader.isSupported,"Metal shader available "+asset);
+                }
+            }
+            finally
+            {
+                career=saved;
+                Eye.fieldOfView=savedFov;
+                hud.gameObject.SetActive(true);
+                Begin(true,0);
+                Arrive(2);
+                enabled=true;
+            }
+        }
+
+        // Controller-pose render fixtures run in the mono test player. They
+        // exercise the same anchors used for the tracked wrists, without a headset.
+        IEnumerator CheckHandViews()
+        {
+            enabled=false;
+            training=0;paused=false;
+            career=new Career{Started=true,RadarTrained=true,RepairTrained=true};
+            Begin(false,0,0);
+            trial.SelectSite(0);trial.Armed=trial.Uncovered=true;
+            trial.Sound=null;trial.Alert=null;
+            trial.Change(Heat,.65f);trial.Change(Moisture,.75f);trial.Change(Mist,.75f);
+            Arrive(2);xr=true;aligned=true;
+            hud.gameObject.SetActive(false);
+            var h=hands[1];
+            hands[0].Show(false);h.Show(true);
+            h.Line.localScale=h.Tip.localScale=Vector3.zero;
+            void ShotView(Vector3 p,Vector3 centre,float degrees)
+            {
+                Eye.transform.SetPositionAndRotation(p,Quaternion.LookRotation(centre-p));
+                Eye.fieldOfView=degrees;
+            }
+            void Hold(int id,Vector3 palm)
+            {
+                h.Palm=palm;h.Near=true;h.Held=h.Hot=id;h.Skin.Reset();
+                h.GripInput=1;h.IndexInput=0;h.Probed=false;
+                h.RawRotation=Quaternion.LookRotation(Face(Zone[id]));
+                h.Grip.SetPositionAndRotation(palm,h.RawRotation);
+                h.Glove.Pose(1,0,trial,WatchText,id);
+                var before=h.Palm;
+                bool wrapped=WrapHandle(h);
+                h.Glove.LightWatch(Eye.transform);
+                Require(wrapped&&h.Palm==before&&Vector3.Distance(h.Grip.position,trial.Point(id))<.32f,
+                    "anatomical pose without altering tracked contact "+id);
+                Draw(.05f);FinishHands(.05f);FinishHands(.05f);
+            }
+            try
+            {
+                var start=trial.Point(Release);
+                ShotView(start+new Vector3(.162f,.248f,-.705f),start+Vector3.down*.184f,61);
+                float reserve=trial.Sim.Energy;
+                trial.Sim.Energy=1;
+                trial.Change(Release,.718f);
+                Hold(Release,trial.Point(Release)+new Vector3(.119f,.024f,-.04f));
+                Require(outlet.LitCross&&!outlet.LitCheck,"blocked detent rendered on a held release");
+                yield return Shot("75-release-blocked");
+                trial.Drop(Release);
+                for(int i=0;i<20;i++)trial.Tick(.05f,false,false);
+                trial.Sim.Energy=reserve;
+                trial.Change(Release,.718f);
+                Hold(Release,trial.Point(Release)+new Vector3(.119f,.024f,-.04f));
+                yield return Shot("75-release-grip");
+                h.Held=-1;h.Show(false);
+                trial.Drop(Release);
+                ShotView(Stand(2),new Vector3(0,1.39f,0),68);
+                for(int frame=0;frame<29;frame++)
+                {
+                    trial.Tick(.05f,false,false);Draw(.05f);
+                    if(frame==15)yield return Shot("75-induction");
+                    if(frame==26)yield return Shot("75-impact");
+                }
+                trial.Shutdown();
+                spot=1;
+                trial.Change(Moisture,.751f);
+                var hub=trial.Point(Moisture);
+                ShotView(hub+new Vector3(.126f,.166f,-.612f),hub,64);
+                h.Show(true);h.GripRadius=.195f;h.Axis=TurnAxis.Rim;
+                Hold(Moisture,hub+new Vector3(.171f,.09f,-.036f));
+                yield return Shot("75-valve-grip");
+                h.Held=-1;
+                spot=4;
+                trial=new RainTrial(true,0,career){PanelOpen=true};
+                trial.Moving=Cartridge;trial.Loose=Base(Cartridge)+new Vector3(.349f,-.067f,-.216f);
+                Vector3 fuse=trial.Point(Cartridge);
+                ShotView(fuse+new Vector3(-.052f,.096f,.493f),fuse,53);
+                Hold(Cartridge,fuse+new Vector3(-.025f,.012f,.026f));
+                yield return Shot("75-fuse-grip");
+                h.Held=-1;h.Show(false);
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recordLever")>=0)yield return RecordRelease();
+            }
+            finally
+            {
+                xr=false;
+                hud.gameObject.SetActive(true);
+            }
+        }
+
+        // Optional mono visual regression sequence for the release. Frames
+        // and the offline mix use the same event times as the player's controls.
+        IEnumerator RecordRelease()
+        {
+            const int fps=30,frames=192;
+            const float dt=1f/fps;
+            string folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../../LeverCheck"));
+            Directory.CreateDirectory(folder);
+            var img=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+            var audio=new float[SoundDesign.Rate*frames/fps];
+            void Layer(string clip,int frame,float gain,float attack=0)
+            {
+                var samples=SoundDesign.Render(clip);
+                int start=frame*SoundDesign.Rate/fps;
+                for(int i=0;i<samples.Length&&start+i<audio.Length;i++)
+                {
+                    float fade=attack<=0?1:Mathf.Clamp01(i/(attack*SoundDesign.Rate));
+                    audio[start+i]+=samples[i]*gain*fade;
+                }
+            }
+            int oldRate=Time.captureFramerate;
+            try
+            {
+                Time.captureFramerate=fps;
+                sounds.Mute(true);
+                spot=2;training=0;messageUntil=0;
+                trial=new RainTrial(false,0,career,0){Armed=true,Uncovered=true};
+                trial.SelectSite(0);
+                trial.Sky.Center=Front.Sites[0];
+                trial.Change(Heat,.65f);trial.Change(Moisture,.75f);trial.Change(Mist,.75f);
+                var h=hands[1];h.Show(true);h.Held=h.Hot=-1;
+                h.WaitRelease=h.Down=h.Near=false;h.Skin.Reset();h.ClearFinger();
+                Eye.transform.SetPositionAndRotation(new Vector3(.05f,1.61f,-2.865f),
+                    Quaternion.Euler(5,-1,0));
+                Eye.fieldOfView=79;
+                boardDue=cameraDue=0;
+                Vector3 start=trial.Point(Release);
+                var fixedHead=Eye.transform.position;
+                int count=0,frame=0,firedAt=-1;
+                trial.Sound=cue=>{
+                    if(cue=="activate"){Layer(cue,frame,.65f);count++;firedAt=frame;Layer("rain",frame+43,.33f,1.28f);}
+                    if(cue=="lever")Layer(cue,frame,.39f);
+                };
+                Layer("motor",0,.13f);
+                for(int i=0;i<28;i++){trial.Tick(dt,false,false);Draw(dt);}
+                Require(relay.enabled&&capturedSite==0,"release clip starts with field preview");
+                var wait=new WaitForEndOfFrame();
+                for(frame=0;frame<frames;frame++)
+                {
+                    float reach=Mathf.SmoothStep(0,1,(frame-3)/16f);
+                    float pull=Mathf.SmoothStep(0,.953f,(frame-19)/27f);
+                    float letGo=Mathf.SmoothStep(0,1,(frame-50)/14f);
+                    bool hold=frame>=19&&frame<50;
+                    var aim=start-new Vector3(0,.50f*pull,.13f*Mathf.Sin(pull*Mathf.PI));
+                    var palm=aim+new Vector3(.113f,.038f,-.093f)+new Vector3(.251f,-.64f,-.369f)*(1-reach+letGo);
+                    h.Palm=palm;h.RawRotation=Quaternion.Euler(-12*(1-reach),-4,0);
+                    h.Grip.SetPositionAndRotation(palm,h.RawRotation);
+                    Surfaces.Refresh();
+                    ReadSkin(h,hold?1:0,0,dt);
+                    if(frame>=19&&frame<=50)
+                    {
+                        Act(h,new Ray(fixedHead,(aim-fixedHead).normalized),hold);
+                        if(frame==19)Layer("grab",frame,.26f);
+                    }
+                    h.Line.localScale=h.Tip.localScale=Vector3.zero;
+                    h.Hot=-1;
+                    trial.Tick(dt,false,hold);Draw(dt);FinishHands(dt);
+                    if(frame==22)Require(h.Held==Release&&h.Skin.Gap(Release)<.006f&&h.Skin.Fingers!=0,
+                        "recording follows direct contact and the solved grip");
+                    if(frame==49)Require(h.Skin.Overlap<.001f&&h.Skin.Gap(Release)<.006f,
+                        "recording reaches the stop without penetrating the handle");
+                    if(frame==41)Require(trial.ReadyToRelease(Release)&&trial.Sim.Applied&&count==1,"recording starts at the physical catch");
+                    if(firedAt>=0&&frame==firedAt+40)Require(trial.Recoil>.49f,"recording reaches the impulse on time");
+                    yield return wait;
+                    img.ReadPixels(new Rect(0,0,img.width,img.height),0,0,false);
+                    img.Apply(false,false);
+                    File.WriteAllBytes(Path.Combine(folder,frame.ToString("000")+".jpg"),img.EncodeToJPG(94));
+                }
+                Require(count==1&&trial.Sim.Applied&&trial.Sky.Rain>.61f&&Eye.transform.position==fixedHead,
+                    "one launch with locked VR viewpoint and a visible shower");
+                using(var writer=new BinaryWriter(File.Create(Path.Combine(folder,"release.wav"))))
+                {
+                    writer.Write(0x46464952);writer.Write(36+audio.Length*2);writer.Write(0x45564157);
+                    writer.Write(0x20746D66);writer.Write(16);writer.Write((short)1);writer.Write((short)1);
+                    writer.Write(SoundDesign.Rate);writer.Write(SoundDesign.Rate*2);writer.Write((short)2);
+                    writer.Write((short)16);writer.Write(0x61746164);writer.Write(audio.Length*2);
+                    for(int i=0;i<audio.Length;i++)
+                    {
+                        float envelope=Mathf.Clamp01(Mathf.Min(i*.0006f,(audio.Length-i)*.00014f));
+                        writer.Write((short)(Mathf.Clamp(audio[i],-.98f,.98f)*envelope*32760));
+                    }
+                }
+            }
+            finally
+            {
+                Time.captureFramerate=oldRate;Destroy(img);
+            }
         }
 
         void CheckControllers()
@@ -666,6 +1356,15 @@ namespace Tempest
             var commissioned=career;
             Require(commissioned.Started&&commissioned.Completed(0)==Career.PerCity,"XR route fixture includes the second city");
             career=new Career();
+            Require(!career.RayControl&&!Career.Load("{\"Started\":true,\"InputRevision\":1}").RayControl,
+                "physical contact by default for both new and existing saves");
+            Options(212);
+            Require(career.RayControl&&Career.Load(career.Save()).RayControl,"optional pointer persists");
+            Options(212);
+            Require(!career.RayControl&&!Career.Load(career.Save()).RayControl,"turning the pointer off persists");
+            // First exercise the optional seated ray path. Direct gestures
+            // and collision sweeps are verified separately.
+            career.RayControl=commissioned.RayControl=true;
             trial=new RainTrial(true,0,career);
             paused=false;training=spot=level=0;
             destination=-1;transition=0;
@@ -687,13 +1386,23 @@ namespace Tempest
                 FitGuide();
                 void Send(int index,XRController d,Vector3 aim,float trigger,float grip,Vector3? palm=null,float twist=0,Vector2 stick=default,bool primary=false,bool secondary=false)
                 {
-                    Vector3 origin=Stand(spot==6?6:0)+new Vector3(index==0?-.18f:.18f,-.2f,.15f);
+                    // Feed long drags as actual samples along the path. A single
+                    // half-metre tracking jump deliberately drops a held control.
+                    if(palm.HasValue&&hands[index].Near&&hands[index].Held>=0&&grip>.5f)
+                    {
+                        Vector3 from=hands[index].Palm;
+                        int ticks=Mathf.CeilToInt((palm.Value-from).magnitude/.096f);
+                        for(int j=1;j<ticks;j++)Send(index,d,aim,trigger,grip,Vector3.Lerp(from,palm.Value,j/(float)ticks),twist);
+                    }
+                    Vector3 origin=Stand(spot==6?6:spot==5?5:0)+new Vector3(index==0?-.18f:.18f,-.2f,spot==5?-.15f:.15f);
                     using(StateEvent.From(d,out var evt))
                     {
                         d["isTracked"].WriteValueIntoEvent(1f,evt);
                         d["trackingState"].WriteValueIntoEvent(3,evt);
                         d["devicePosition"].WriteValueIntoEvent(rig.InverseTransformPoint(palm??origin),evt);
-                        d["deviceRotation"].WriteValueIntoEvent(Quaternion.Inverse(rig.rotation)*Quaternion.Euler(0,0,twist),evt);
+                        Quaternion look=spot==5?Quaternion.LookRotation(-instruments.SurfaceNormal):
+                            spot==6||spot==4?Quaternion.LookRotation(Face(spot)):Quaternion.identity;
+                        d["deviceRotation"].WriteValueIntoEvent(Quaternion.Inverse(rig.rotation)*look*Quaternion.Euler(0,0,twist),evt);
                         d["pointerPosition"].WriteValueIntoEvent(rig.InverseTransformPoint(origin),evt);
                         d["pointerRotation"].WriteValueIntoEvent(Quaternion.Inverse(rig.rotation)*Quaternion.LookRotation(aim-origin),evt);
                         d["trigger"].WriteValueIntoEvent(trigger,evt);
@@ -703,12 +1412,48 @@ namespace Tempest
                         d["secondaryButton"].WriteValueIntoEvent(secondary?1f:0f,evt);
                         InputState.Change(d,evt);
                     }
+                    if((hands[index].Palm-(palm??origin)).sqrMagnitude>.64f)hands[index].Skin.Reset();
+                    Surfaces.Refresh();
                     ReadController(hands[index],d,index==0,1f/72);
                 }
+                Require(Surfaces.Count>500,"physical map built with "+Surfaces.Count+" primitives");
+                Require(DeskHeight(.03f)==1.6f&&DeskHeight(2.45f)==1.6f&&
+                    Mathf.Abs(DeskHeight(1.11f)-1.48f)<.001f&&Mathf.Abs(DeskHeight(1.88f)-1.66f)<.001f,
+                    "seated and standing calibration reject invalid floor heights");
+                SampleReach(Eye.transform.position+Vector3.down*.81f,true);
+                Require(career.Reach==0,"resting hand cannot shorten the recorded reach");
+                SampleReach(Eye.transform.position+Vector3.forward*.42f,true);
+                var stored=Career.Load(career.Save());
+                Require(Mathf.Abs(stored.Reach-.465f)<.001f,"real extension saved with calibration allowance");
+                career.FixedReach=true;SampleReach(Eye.transform.position+Vector3.forward*.64f,true);
+                Require(Mathf.Abs(career.Reach-.465f)<.001f,"fixed reach ignores new samples");
+                career.FixedReach=false;
                 StartControllerLessons(true);var pt=hud.position;
-                Send(0,l,pt,1,0);Send(0,l,pt,0,0);Require(lessonStep==1,"XR trigger lesson");
-                Send(1,r,pt,0,1,pt);Send(1,r,pt,0,1,pt-Vector3.up*.16f);Require(lessonStep==2,"XR pull lesson");
-                Send(1,r,pt,0,0);Send(1,r,pt,0,1,pt);Send(1,r,pt,0,1,pt,-55);Send(1,r,pt,0,0);
+                for(int i=1;i<=10;i++)Send(0,l,pt,i*.1f,0);
+                Send(0,l,pt,0,0);Require(lessonStep==1,"XR trigger lesson");
+                Vector3 HoldPractice()
+                {
+                    PlaceTrainer();PadFrame();
+                    var hand=hands[1];hand.Skin.Reset();
+                    var pos=PracticeTool.position;
+                    if(lessonStep==2)pos+=hud.up*PracticeRadius*practice.lossyScale.x;
+                    var dir=hud.forward;
+                    Send(1,r,pos,0,0,pos-dir*.32f);
+                    var contact=pos-(hand.RawIndex-hand.Palm);
+                    for(int i=0;i<24;i++)
+                    {
+                        Send(1,r,pos,0,0,contact-dir*(.182f-.008f*i));
+                        if(hand.Skin.Gap(PracticeId)<.005f)break;
+                    }
+                    var palm=hand.Palm;
+                    Send(1,r,pos,0,1,palm);
+                    Require(lessonHand==1,"XR practice grip at the actual surface "+PracticeId);
+                    return palm;
+                }
+                var grasp=HoldPractice();
+                Send(1,r,pt,0,1,grasp-Vector3.up*.16f);Require(lessonStep==2,"XR pull lesson");
+                Send(1,r,pt,0,0);
+                grasp=HoldPractice();Send(1,r,pt,0,1,grasp,-55);Send(1,r,pt,0,0);
                 Require(lessonStep==3,"XR wrist twist lesson");
                 Vector3 beforePractice=rig.position;
                 Send(0,l,pt,0,0,stick:Vector2.up);
@@ -727,6 +1472,9 @@ namespace Tempest
                 Vector3 hose=trial.Point(Hose),socket=trial.Point(Socket),gate=trial.Point(Gate);
                 Send(0,l,hose,0,1,hose);
                 Require(hands[0].Near && hands[0].Held==Hose,"left direct grip with transformed rig");
+                Send(0,l,socket,0,1,socket);Guide();
+                Require(halos[3].gameObject.activeSelf&&!halos[1].gameObject.activeSelf&&!trial.Connected,
+                    "green alignment cue precedes committing the hose");
                 Send(0,l,socket,0,0,socket);
                 Require(trial.Connected && trial.Nozzle==Port,"left hand docks hose");
                 var sleeve=trial.Point(Collar);
@@ -757,7 +1505,14 @@ namespace Tempest
                 Send(1,r,gate,0,1,rim60);
                 Send(1,r,gate,0,1,rim60,86);
                 Require(Mathf.Abs(trial.Valve-.5f)<.005f,"rim grip ignores opposing wrist movement");
+                var leftRim=gate-Vector3.up*.184f;
+                Send(0,l,gate,0,1,leftRim);
+                Require(hands[1].Held<0&&hands[0].Held==Gate&&hands[1].WaitRelease&&Mathf.Abs(trial.Valve-.5f)<.005f,
+                    "second hand takes over the rim at the live value");
                 Send(1,r,gate,0,0,rim60,86);
+                Require(hands[0].Held==Gate&&Mathf.Abs(trial.Valve-.5f)<.005f,
+                    "old hand releases without cancelling a two-hand turn");
+                Send(0,l,gate,0,0,leftRim);
                 Send(1,r,gate,0,1,gate,-161);
                 Send(1,r,gate,0,1,gate,139);
                 Send(1,r,gate,0,0,gate,139);
@@ -779,8 +1534,10 @@ namespace Tempest
                 Send(1,r,messageAim,0,0);Send(1,r,messageAim,1,0);Send(1,r,messageAim,0,0);
                 Require(page==Region&&chapter==1&&trial.Free,"XR pointer previews the second city");
                 OpenPage(Home);
-                var contact=messageAim-hands[1].Glove.Point+hands[1].Palm;
-                Send(1,r,messageAim,0,0,contact);
+                PadFrame();
+                var contact=messageAim-hands[1].RawIndex+hands[1].Palm;
+                Send(1,r,messageAim,0,0,contact-hud.forward*.066f);
+                Send(1,r,messageAim,0,0,contact+hud.forward*.007f);
                 Require(page==Region&&chapter==1,"tracked fingertip opens the same mission list");
                 OpenPage(-1);
                 spot=2;
@@ -810,6 +1567,8 @@ namespace Tempest
                     Vector3 raised=Stand(2)+new Vector3(side==0?-.18f:.18f,-.21f,.45f);
                     Send(side,input,cradle,0,1,raised);
                     Require((hud.position-raised).magnitude<.3f,"tablet follows hand "+side);
+                    Require(Vector3.Distance(hud.TransformPoint(new Vector3(707*padSide,-107,16)),raised)<.065f,
+                        "the actual handle stays close to the tracked palm "+side);
                     Vector3 click=hud.TransformPoint(keys.Find(k=>k.id==130&&Visible(k)).area.center);
                     XRController pointer=side==0?(XRController)r:l;
                     Send(1-side,pointer,click,0,0);Send(1-side,pointer,click,1,0);Send(1-side,pointer,click,0,0);
@@ -820,14 +1579,23 @@ namespace Tempest
                         Send(1-side,pointer,target,0,0);Send(1-side,pointer,target,1,0);Send(1-side,pointer,target,0,0);
                     }
                     PointAt(44);
-                    Require(page==Brief&&selectedJob==4&&padHand==hands[side]&&holdPad,
+                    Require(page==Region&&selectedJob==4&&padHand==hands[side]&&holdPad,
                         "held tablet previews mission five without starting it "+side);
-                    PointAt(126);PointAt(122);PointAt(139);PointAt(40);
-                    Require(page==Brief&&selectedJob==45&&trial.Free&&!keys.Exists(k=>k.id==36&&Visible(k)),
+                    PointAt(122);PointAt(139);PointAt(40);
+                    Require(page==Region&&selectedJob==45&&trial.Free&&!keys.Exists(k=>k.id==36&&Visible(k)),
                         "locked city allows previews only "+side);
-                    PointAt(126);PointAt(122);PointAt(131);PointAt(41);
-                    Require(page==Brief&&selectedJob==6&&trial.Free&&keys.Exists(k=>k.id==36&&Visible(k)),
+                    PointAt(122);PointAt(131);PointAt(41);
+                    Require(page==Region&&selectedJob==6&&trial.Free&&keys.Exists(k=>k.id==36&&Visible(k)),
                         "selecting a timed mission leaves the clock stopped "+side);
+                    OpenPage(Index);sheet=side*2;refresh=0;Guide();
+                    var tapper=hands[1-side];
+                    var picture=prints[side+2].rectTransform.position;
+                    PadFrame();
+                    var gap=tapper.RawIndex-tapper.Palm;
+                    Send(1-side,pointer,picture,0,0,picture-gap-hud.forward*.066f);
+                    Send(1-side,pointer,picture,0,0,picture-gap+hud.forward*.007f);
+                    Require(page==2&&recipe==sheet*10+side+2&&padHand==hands[side],"direct touch opens the selected illustration "+side);
+                    Send(1-side,pointer,picture,0,0,picture-gap-hud.forward*.066f);
                     Send(side,input,cradle,0,0,cradle);
                     Require(!paused&&padHand==null,"return to charging stand "+side);
                 }
@@ -836,38 +1604,60 @@ namespace Tempest
                 {
                     spot=5;
                     Eye.transform.SetPositionAndRotation(Stand(5),Quaternion.Euler(0,180,0));FitGuide();
-                    var helm=trial.Point(Wheel);
-                    Send(1,r,helm,0,1,helm);Send(1,r,helm,0,0,helm);
-                    Require(!trial.TargetSet,"stationary grip cannot confirm the helm");
-                    int original=trial.Sky.Target;
-                    var moved=helm+Rotate(5,Vector3.right*((trial.GoalSite*.2f-trial.Setting(Wheel))*.74f));
-                    Send(1,r,helm,0,1,helm);
-                    Send(1,r,helm,0,1,moved);
-                    Require(Held(Wheel)&&trial.Sky.Target==trial.GoalSite&&!trial.AimConfirmed&&trial.WheelInstruction=="Pusť volant",
-                        "on-target grip shows the release instruction and still awaits release");
+                    int goal=trial.GoalSite;
+                    var target=instruments.SitePoint(goal);
+                    var other=instruments.SitePoint((goal+1)%6);
+                    var start=Stand(5)-Vector3.forward*.18f;
+                    Send(1,r,target,0,0,start);
+                    Require(!trial.TargetSet&&hands[1].Sector==goal,"pointing alone only previews the site");
+                    Send(1,r,target,0,1,start);
+                    Require(!trial.TargetSet,"squeezing a side grip alone cannot change the weather destination");
+                    Send(1,r,target,0,0,start);
+                    Send(1,r,start+Vector3.up,1,0,start);
                     ReadController(hands[1],null,false,1f/72);
-                    Send(1,r,helm,0,1,moved);
-                    Require(!Held(Wheel)&&!trial.SteeringNow&&trial.Sky.Target==original&&!trial.TargetSet,
-                        "tracking loss cancels the turn and ignores the still-held grip");
-                    Send(1,r,helm,0,0,helm);
-                    Send(1,r,helm,0,1,helm);
-                    Send(1,r,helm,0,1,moved);
-                    Send(1,r,helm,0,0,moved);
-                    Require(trial.TargetSet&&trial.AimConfirmed&&trial.Sky.Target==trial.GoalSite,"rear helm works with tracked palm");
+                    Send(1,r,target,1,0,start);
+                    Require(!trial.TargetSet,"tracking loss ignores a still-held trigger");
+                    Send(1,r,target,0,0,start);
+                    Send(1,r,target,1,1,start);
+                    Send(1,r,other,1,0,start);
+                    Send(1,r,other,0,0,start);
+                    Require(trial.TargetSet&&trial.AimConfirmed&&trial.Sky.Target==goal,
+                        "single trigger targets a sector and moving the held ray cannot retarget it");
                 }
                 var savedMissionCount=career.StarsCount;
                 trial=new RainTrial(true,0,career);
                 trial.StartRadarPractice();
-                Require(trial.RadarLesson&&trial.Next==Wheel,"returning VR operator can practise with a real mission save");
+                Require(trial.RadarLesson&&trial.Next==RadarTarget,"returning VR operator can practise with a real mission save");
                 AimWithTouch();
                 Require(!trial.RadarLesson&&waitingForMap&&career.StarsCount==savedMissionCount,
                     "Touch Plus completes radar training without altering the route");
                 waitingForMap=false;
                 trial=new RainTrial(false,0,career,0){Armed=true,Uncovered=true};
-                Require(!trial.TargetSet&&trial.Next==Wheel&&trial.Assisted&&!trial.Timed,
+                Require(!trial.TargetSet&&trial.Next==RadarTarget&&trial.Assisted&&!trial.Timed,
                     "Porto manual aim with assistance and no deadline");
                 AimWithTouch();
                 spot=2;Eye.transform.SetPositionAndRotation(Stand(2),Quaternion.identity);FitGuide();
+                trial.Armed=false;trial.Uncovered=true;
+                instruments.Draw(trial,.35f,Eye.transform,TorchGrip(),false);
+                var cap=trial.Point(Safety)-Face(2)*.008f;
+                Send(1,r,cap,0,0,cap-Vector3.forward*.39f);
+                var fingerDelta=hands[1].RawIndex-hands[1].Palm;
+                var surface=cap-fingerDelta;
+                Send(1,r,cap,0,0,surface+Vector3.right*.153f);
+                Send(1,r,cap,0,0,surface+Face(2)*.016f);
+                Require(!trial.Armed,"side entry alone cannot commit the release safety");
+                Send(1,r,cap,0,1,surface);
+                Require(!trial.Armed,"squeezing the side grip is not a safety switch");
+                Send(1,r,cap,0,0,surface-Face(2)*.083f);
+                Send(1,r,cap,0,0,surface-Face(2)*.049f);
+                Send(1,r,cap,0,0,surface+Face(2)*.007f);
+                Debug.Log($"ARM tip {hands[1].RawIndex:F3} target {cap:F3} key {hands[1].FingerKey} index {hands[1].Skin.IndexGap(Safety):F3} offset {(hands[1].Skin.Tip-hands[1].RawIndex):F3}, {Surfaces.DebugBodies(hands[1].Skin)}");
+                Require(StrokeFor(Safety)>.21f&&StrokeFor(Safety)<.71f&&!trial.Armed,
+                    "finger moves the cap part way without committing");
+                Send(1,r,cap,0,0,surface+Face(2)*.016f);
+                Require(trial.Armed,"full index press arms the valve without a controller click");
+                Send(1,r,cap,0,0,surface-Face(2)*.29f);
+                OnApplicationFocus(true);
                 var bar=trial.Point(Release);
                 Send(0,l,bar,0,1,bar);Send(0,l,bar,0,0,bar);
                 Require(!trial.Sim.Applied&&trial.Lever==0,"grip and release alone never move a lever");
@@ -877,18 +1667,52 @@ namespace Tempest
                 Require(Mathf.Abs(trial.Lever-.47f)<.015f&&!trial.Sim.Applied,"physical lever follows the controller halfway");
                 float gripDepth=Vector3.Dot(hands[0].Grip.position-trial.Point(Release),Face(2));
                 Require(gripDepth<-.016f,"glove remains in front of curved handle at mid-stroke");
+                for(int sample=1;sample<=13;sample++)
+                {
+                    var loweredPalm=bar-Vector3.up*(sample*.025f);
+                    Send(0,l,loweredPalm,0,1,loweredPalm);
+                    float gap=Vector3.Dot(hands[0].Grip.position-trial.Point(Release),Face(2));
+                    Require(gap<-.045f&&gap>-.082f,"glove follows the entire release arc "+sample);
+                }
+                Send(0,l,halfway,0,1,halfway);
                 Send(0,l,halfway,0,1,halfway-Vector3.up*.001f);
                 Require(Mathf.Abs(trial.Lever-.47f)<.0001f,"small hand tremor cannot change lever position");
                 Send(0,l,halfway,0,0,halfway);
-                Require(!trial.Sim.Applied,"short release stroke cannot start weather");
+                Require(!trial.Sim.Applied&&firingTrial==null,"short release stroke cannot start weather");
                 for(int t=0;t<20;t++)trial.Tick(.05f,false,false);
                 var lowered=bar-Vector3.up*.46f;
-                Send(0,l,bar,0,1,bar);Send(0,l,lowered,0,1,lowered);
+                Send(0,l,bar,0,1,bar);
+                for(int sample=1;sample<=18;sample++)
+                {
+                    var loweredPalm=bar-Vector3.up*(sample*.025f);
+                    Send(0,l,loweredPalm,0,1,loweredPalm);
+                    if(sample>=14)
+                    {
+                        float gap=Vector3.Dot(hands[0].Grip.position-trial.Point(Release),Face(2));
+                        Require(gap<-.045f&&gap>-.082f,"glove follows the release arc past detent "+sample);
+                    }
+                    Require(trial.Sim.Applied==(sample>=14)&&Held(Release),"weather starts at the detent with grip held "+sample);
+                }
+                Send(0,l,halfway,0,1,halfway);Send(0,l,lowered,0,1,lowered);
                 Send(0,l,lowered,0,0,lowered);
-                Require(trial.Sim.Applied,"physical lever stroke activates weather");
+                Require(trial.Sim.Applied&&trial.Sim.Changes==1,"reversing and crossing again never double-fires");
+                Require(firingTrial==trial&&firingStage==0,"one haptic response scheduled on a committed stroke");
+                var tracked=Eye.transform.position;
+                leftImpulses=rightImpulses=0;
+                for(int beat=0;beat<Impulses.Length;beat++)
+                {
+                    hands[0].CancelFeedback();hands[1].CancelFeedback();
+                    while(trial.ReleaseTime<Impulses[beat])trial.Tick(.01f,false,false);
+                    ReleaseFeedback(.01f);
+                    Require(firingStage==beat+1&&leftImpulses==beat+1&&rightImpulses==Mathf.Max(0,beat-ContactCount+2),
+                        "synchronised pressure beat "+beat);
+                    PreviewImpact();
+                    Require(Eye.transform.position==tracked,"XR tracking remains unchanged on beat "+beat);
+                }
+                Require(firingTrial==null,"no continued vibration after recoil");
                 var runningTrial=trial;
                 trial=new RainTrial(false,0,career,0){Armed=true,Uncovered=true};
-                trial.Change(Wheel,trial.GoalSite*.2f);trial.Drop(Wheel);
+                trial.SelectSite(trial.GoalSite);
                 int releaseSounds=0;
                 trial.Sound=cue=>{if(cue=="lever")releaseSounds++;};
                 var shortPull=bar-Vector3.up*.33f;
@@ -896,8 +1720,8 @@ namespace Tempest
                 Send(0,l,shortPull,0,0,shortPull);
                 Require(releaseSounds==0&&!trial.Sim.Applied,"no false release sound just below detent");
                 for(int t=0;t<20;t++)trial.Tick(.05f,false,false);
-                Send(0,l,bar,0,1,bar);Send(0,l,lowered,0,1,lowered);
-                Require(trial.ReadyToRelease(Release)&&!trial.Sim.Applied,"ready cue precedes actual release");
+                Send(0,l,bar,0,1,bar);Send(0,l,shortPull,0,1,shortPull);
+                Require(!trial.ReadyToRelease(Release)&&!trial.Sim.Applied&&Held(Release),"stroke below the detent remains idle until moved further");
                 ReadController(hands[0],null,true,1f/72);
                 Send(0,l,bar,0,1,bar);
                 Require(!Held(Release)&&!trial.Sim.Applied,"lost tracking cancels stroke and waits for grip release");
@@ -905,22 +1729,83 @@ namespace Tempest
                 for(int t=0;t<20;t++)trial.Tick(.05f,false,false);
                 Send(0,l,bar,0,1,bar);Send(0,l,lowered,0,1,lowered);Send(0,l,lowered,0,0,lowered);
                 Require(releaseSounds==1&&trial.Sim.Applied,"one valid stroke produces exactly one release sound");
+                paused=true;ReleaseFeedback(.05f);paused=false;
+                Require(firingTrial==null,"menu cancels pending recoil impulses");
                 trial=runningTrial;GlobeTick(0);
                 var frontPin=planet.TransformPoint(globePins[level]*.303f);
                 Send(0,l,frontPin,0,0,frontPin);Send(0,l,frontPin,0,1,frontPin);Send(0,l,frontPin,0,0,frontPin);
                 Require(page==Region&&chapter==level&&paused,"near-hand globe opens mission list");
                 Vector3 currentAim=hud.TransformPoint(keys.Find(k=>k.id==40&&Visible(k)).area.center);
                 Send(1,r,currentAim,0,0);Send(1,r,currentAim,1,0);Send(1,r,currentAim,0,0);
-                Require(page==CurrentPage&&trial==runningTrial&&trial.Sim.Applied,"globe preserves the active weather");
-                OpenPage(-1);
-                trial=new RainTrial(false,1,career,5);level=1;spot=5;
-                Require(!trial.TargetSet&&!trial.Assisted&&trial.Next==Wheel,"second city requires manual radar targeting");
+                Require(page==Region&&selectedJob==trial.Job&&trial==runningTrial&&trial.Sim.Applied,"globe preserves the active weather");
+                StartSelected();
+                Require(!paused&&trial==runningTrial&&trial.Sim.Applied,"continuing from the mission row preserves the active weather");
+                trial=new RainTrial(false,1,career,6);level=1;spot=5;
+                Require(!trial.TargetSet&&!trial.Assisted&&trial.Next==RadarTarget,"second city requires manual radar targeting");
+                QuickApproach();
+                Require(destination==5&&approach==RadarTarget,"approach key requests the touch layout during a mission");
+                feet=Stand(5);Location(5);destination=-1;transition=0;
+                Require(instruments.CloseRadar&&closeUp,"arrival extends radar within reach");
+                QuickApproach();
+                Require(destination==5&&approach<0,"a second approach key returns to overview");
+                feet=Stand(5);Location(5);destination=-1;transition=0;
+                Require(!instruments.CloseRadar&&!closeUp,"radar returns to full size without changing aim");
+                refresh=0;UpdateWatch();
+                Require(trial.Timed&&WatchText==trial.Site(trial.GoalSite),"watch shows the requested place while aligning a timed mission");
                 AimWithTouch();
                 for(int site=0;site<6;site++)
                 {
                     Vector3 target=instruments.SitePoint(site);
                     Require(instruments.HitSector(new Ray(Vector3.zero,Vector3.down),target,true,out _)==site,"direct palm sector "+site);
                 }
+                // Use both actual glove poses on every label and relief model.
+                for(int layout=0;layout<2;layout++)
+                {
+                    instruments.SetRadarReach(layout==1);
+                    for(int side=0;side<2;side++)
+                    {
+                        XRController input=side==0?l:r;
+                        var h=hands[side];
+                        var raised=Stand(5);
+                        Send(side,input,raised,0,0,raised);
+                        var offset=h.RawIndex-h.Palm;
+                        for(int face=0;face<2;face++)
+                        for(int i=0;i<6;i++)
+                        {
+                            Vector3 site=face==0?instruments.SitePoint(i):instruments.LabelPoint(i);
+                            var origin=site-offset;
+                            var over=origin+instruments.SurfaceNormal*.21f;
+                            Send(side,input,site,0,0,over);
+                            for(int n=0;n<17;n++)Send(side,input,site,0,0,over-instruments.SurfaceNormal*((n+1)*.016f));
+                            if(trial.Sky.Target!=i)Debug.Log($"RAD {side} {i} {face} {layout} ready {h.RadarReady} got {h.Sector} at {h.Skin.Closest} dz {h.Skin.IndexGap(SurfaceId.Radar+i):F4} delta {(h.Skin.Tip-h.RawIndex).magnitude:F4}");
+                            Require(trial.Sky.Target==i&&h.Sector==i,"touch with free index finger "+side+" / "+i+" / label "+face+" / reach "+layout);
+                            var adjacent=instruments.SitePoint((i+1)%6);
+                            Send(side,input,adjacent,0,0,adjacent-offset);
+                            Require(trial.Sky.Target==i,"sliding across the relief does not select twice "+side+" / "+i+" / label "+face+" / reach "+layout);
+                            Send(side,input,site,0,0,raised);
+                        }
+                    }
+                }
+                instruments.SetRadarReach(false);
+                spot=1;
+                trial=new RainTrial(true,0,career);
+                Eye.transform.SetPositionAndRotation(Stand(1),Quaternion.identity);FitGuide();
+                var hub=trial.Point(Moisture);
+                Vector3 Rim(float degrees)=>hub+Quaternion.AngleAxis(-degrees,Vector3.forward)*Vector3.up*.195f;
+                trial.Change(Moisture,0);
+                Send(0,l,hub,0,0,Rim(0));Send(0,l,hub,0,1,Rim(0));
+                for(int angle=15;angle<=300;angle+=15)
+                {
+                    Send(0,l,hub,0,1,Rim(angle));
+                    Require(Mathf.Abs(trial.Setting(Moisture)-angle/300f)<.003f,"humidity follows full rim sweep at "+angle);
+                }
+                Send(0,l,hub,0,1,Rim(330));Send(0,l,hub,0,1,Rim(315));
+                Require(Mathf.Abs(trial.Setting(Moisture)-.95f)<.005f,"immediate response after overshooting high stop");
+                Send(0,l,hub,0,0,Rim(315));
+                Send(1,r,hub,0,0,hub);Send(1,r,hub,0,1,hub);
+                Send(1,r,hub,0,1,hub,60);Send(1,r,hub,0,0,hub,60);
+                Debug.Log($"DIAL end {trial.Setting(Moisture)} roll {hands[1].Roll}");
+                Require(Mathf.Abs(trial.Setting(Moisture)-.75f)<.005f,"right wrist fine tuning after a left hand grip");
                 // Repeat the cabinet gestures on an isolated fuse fault with tracked hands.
                 spot=4;level=0;
                 trial=new RainTrial(true,0,new Career{Started=true});
@@ -930,8 +1815,9 @@ namespace Tempest
                 {
                     Vector3 origin=trial.Point(id),end=origin+Rotate(4,motion);
                     Send(1,r,origin,0,1,origin);
-                    Send(1,r,origin,0,1,end);
-                    Send(1,r,origin,0,0,end);
+                    float turn=id==Ignition?-95:0;
+                    Send(1,r,origin,0,1,end,turn);
+                    Send(1,r,origin,0,0,end,turn);
                 }
                 Require(trial.RepairLesson&&trial.Blackout&&trial.Next==Lamp,"XR service starts in darkness");
                 ServiceGrip(Lamp,Vector3.zero);
@@ -943,13 +1829,15 @@ namespace Tempest
                 Require(trial.Isolated&&trial.Next==Cartridge,"XR breaker isolated");
                 ServiceGrip(Cartridge,Target(Cartridge)-Base(Cartridge));
                 Require(trial.Next==Ignition&&trial.Sim.Fused,"XR replacement enters the fuse socket");
-                ServiceGrip(Ignition,Vector3.right*.29f);
+                ServiceGrip(Ignition,Vector3.zero);
                 Require(!trial.Down&&trial.Sim.Powered,"XR key restores power");
-                spot=6;level=0;career=new Career{Started=true,Credits=410};
+                spot=6;level=0;career=new Career{Started=true,Credits=410,RayControl=true};
                 trial=new RainTrial(true,0,career);
                 Eye.transform.SetPositionAndRotation(Stand(6),Quaternion.Euler(0,180,0));FitGuide();
                 void SettleDisplay()
                 {
+                    // Simulated elapsed time also expires the shop's real-time latch.
+                    pressUntil[1]=pressUntil[2]=0;
                     for(int i=0;i<8;i++)DrawShop(.1f);
                 }
                 void TouchPay()
@@ -993,8 +1881,23 @@ namespace Tempest
                 SettleDisplay();
                 OnApplicationFocus(true);
                 Require(r.enabled&&l.enabled,"simulated Touch controllers enabled for payment");
+                var pay=ShopPoint(2);var axis=Face(6);
+                Send(1,r,pay,0,0,pay);
+                Send(1,r,pay,0,1,pay);
+                Send(1,r,pay,0,0,pay);
+                Require(OnCounter&&career.Credits==410&&career.Order<0,"grip alone cannot buy the displayed sample");
+                var press=pay-axis*.067f-(hands[1].RawIndex-hands[1].Palm);
+                Send(1,r,pay,0,0,press+Vector3.right*.31f);
+                Send(1,r,pay,0,0,press+axis*.022f);
+                Require(OnCounter&&career.Credits==410,"sideways brush of the payment button is harmless");
+                Send(1,r,pay,0,0,press-axis*.081f);
+                Send(1,r,pay,0,0,press+axis*.006f);
+                Debug.Log($"PAY fingertip {hands[1].RawIndex:F3} target {(pay-axis*.067f):F3} body {hands[1].Skin.Closest} index {hands[1].Skin.IndexGap(SurfaceId.Pay):F3} key {hands[1].FingerKey}");
+                Require(StrokeFor(PayId)>.15f&&OnCounter&&career.Credits==410,"cash register follows the fingertip before payment");
                 leftImpulses=rightImpulses=0;
-                TouchPay();
+                Send(1,r,pay,0,0,press+axis*.024f);
+                Send(1,r,pay,0,0,press+axis*.029f);
+                Require(career.Order==0&&career.Credits==410-Career.Price[0],"pressing the green cap directly buys exactly once");
                 Require(rightImpulses==1&&leftImpulses==0&&lastImpulse==1,
                     "payment starts with a full impulse in the purchasing hand");
                 Require(hands[1].PurchaseTailPending&&!hands[0].PurchaseTailPending,"only the hand pressing buy receives the second payment impulse");
@@ -1034,6 +1937,10 @@ namespace Tempest
                     "VR stick follows the aisle to the window and stops at the glass");
                 StickWalk(Vector2.right,107);StickWalk(Vector2.down,163);StickWalk(Vector2.left,107);
                 Require(Vector3.Distance(feet,Stand(2))<.05f,"VR stick can exit the window aisle");
+                StickWalk(Vector2.left,107);StickWalk(Vector2.up,167);
+                Require(feet.x< -2.42f && feet.z>.43f&&feet.z<=.501f,"VR stick can reach the glass through the former left bay");
+                StickWalk(Vector2.down,154);StickWalk(Vector2.right,107);
+                Require(Vector3.Distance(feet,Stand(2))<.05f,"VR stick returns from the left passage past the desk");
                 for(int n=0;n<285;n++)Send(0,l,feet+Vector3.forward,0,0,stick:Vector2.right);
                 Require(spot==1&&feet.x>6.1f,"continuous VR walk from the tower through the workshop door");
                 Send(0,l,feet+Vector3.forward,0,0);
@@ -1056,6 +1963,31 @@ namespace Tempest
                     if(id==Socket)continue;
                     int zone=Zone[id];
                     feet=Stand(zone);approach=id;Location(zone);
+                    if(id==RadarTarget)
+                    {
+                        Require(instruments.CloseRadar&&ClearAisle(feet.x,feet.z)&&Mathf.Abs(feet.x)<.01f,
+                            "radar approach faces the centre and presents the touch surface");
+                        for(int height=-2;height<=2;height++)
+                        {
+                            career.HeightOffset=height;
+                            feet=Stand(zone);approach=id;Location(zone);
+                            var nearRay=feet-Vector3.up*.21f;
+                            for(int i=0;i<6;i++)
+                            {
+                                var target=instruments.LabelPoint(i);
+                                var shoulder=nearRay+Vector3.right*Mathf.Sign(target.x)*.18f;
+                                Require(Vector3.Distance(shoulder,target)<.68f&&Vector3.Distance(shoulder,instruments.SitePoint(i))<.72f,
+                                    "seated reach for the label and model "+i+" / height "+height);
+                                foreach(var p in new[]{instruments.SitePoint(i),target,instruments.BoardPoint(i)})
+                                {
+                                    var ray=new Ray(nearRay,p-nearRay);
+                                    Require(instruments.HitSector(ray,nearRay,true,out _)==i,"close ray "+i+" / height "+height+" at "+p);
+                                }
+                            }
+                        }
+                        career.HeightOffset=0;
+                        continue;
+                    }
                     Require(ClearAisle(feet.x,feet.z) && Mathf.Abs(feet.z-trial.Point(id).z)<.83f,
                         "safe approach depth for part "+id);
                 }

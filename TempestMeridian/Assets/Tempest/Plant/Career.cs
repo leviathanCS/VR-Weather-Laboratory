@@ -8,12 +8,13 @@ namespace Tempest
     {
         public int Credits, Found, Unlocked, Installed, Order=-1, Quality=-1;
         public bool Started, RadarTrained, RepairTrained, Muted, HideHints, Stowed, Mounted;
-        public bool Precise,LeftHand,SmallTurns;
+        public bool Precise,LeftHand,SmallTurns,SteadyView,FixedReach,RayControl;
+        public float Reach;
         public bool Smooth=true;
         public int InputRevision;
         public int HeightOffset;
         // Zero also selects strong feedback for saves predating this setting.
-        public int Vibration;
+        public int Vibration,MusicLevel;
         public int Rank=>Mathf.Clamp(1+Unlocked/10,1,5);
         public int[] Records=new int[MissionCount],Stars=new int[MissionCount];
         public static readonly string[] Modules={"Dynamo","Autočerpadlo","Chlazení","Generátor blesků","Přesný radar","Vírový rotor","Termostat","Velká nádrž"};
@@ -64,6 +65,8 @@ namespace Tempest
             else if(c.Mounted)c.Stowed=true;
             c.Unlocked=c.StarsCount;
             c.HeightOffset=Mathf.Clamp(c.HeightOffset,-2,2);
+            if(c.MusicLevel<0||c.MusicLevel>2)c.MusicLevel=0;
+            if(!(c.Reach>=.30f && c.Reach<=.72f))c.Reach=0;
             if(c.Vibration<0||c.Vibration>2)c.Vibration=0;
             c.Quality=Mathf.Clamp(c.Quality,-1,2);
             return c;
@@ -101,6 +104,7 @@ namespace Tempest
         public bool Buy(int id)
         {
             if(!Book.Buy(id))return false;
+            spent+=Career.Price[id];purchased|=1<<id;
             Sound?.Invoke("press");Delivery=0;Save?.Invoke();return true;
         }
         public void RegisterModule()
@@ -112,29 +116,18 @@ namespace Tempest
             Book.Order=-1; Book.Stowed=Book.Mounted=false;
             Refit();Save?.Invoke();Sound?.Invoke("success");Alert?.Invoke("Modul zapojen");
         }
-        void UpdateApproval()=>Approval=Mathf.RoundToInt(Mathf.Clamp(100-Harm-Damage*.52f,0,100));
+        void UpdateApproval()=>Approval=MissionReceipt.Satisfaction(Harm,Damage);
         void Result(bool ok)
         {
-            if(Over)return;
-            UpdateApproval();
+            if(Over||Free)return;
             Won=ok; Failed=!ok;
-            float cost=Sim.UsedWater+1.6f*Sim.UsedEnergy;
-            int efficiency=Mathf.RoundToInt(Mathf.Max(0,140-cost));
-            TimeBonus=ok&&Timed?Mathf.RoundToInt(Remaining):0;
-            Bonus=efficiency+TimeBonus;
-            Stars=!ok?0:Damage<5 && Approval>=85 && cost<=90?3:Damage<24 && Approval>=60 && cost<=180?2:1;
-            FinalScore=ok?Mathf.Max(1,300+100*Stars+Approval+Bonus+Sim.Score-Mathf.RoundToInt(Damage)*4):0;
-            Earned=!ok?0:Book.Stars[Job]>0?Task.ReplayReward:Task.Reward;
-            Book.Credits+=Earned;
-            Book.Records[Job]=Math.Max(Book.Records[Job],FinalScore);
-            Book.Stars[Job]=Math.Max(Book.Stars[Job],Stars);
-            Book.Settle(Job,ok,Stars,Damage);
+            SettleMission(ok);
             Save?.Invoke();Sound?.Invoke(ok?"win":"error");
         }
         public void Shutdown()
         {
             bool confirmed=Guided&&AwaitingStop&&Matched;
-            Sim.Stop();Sky.Disperse();Sound?.Invoke("lever");
+            Sim.Stop();Sky.Disperse();Sky.LaunchClock=9;Sky.Burst=0;Sound?.Invoke("lever");
             AwaitingStop=false;
             if(confirmed)AdvanceStage();
             else if(First && Harvest>0)Alert?.Invoke("Pole ještě potřebuje vláhu");
@@ -164,7 +157,10 @@ namespace Tempest
         public void Startup()
         {
             if(!Book.Started&&Strokes<3){Alert?.Invoke("Nejdřív naplň nádrž");return;}
-            if(Sim.Energy<2 || !Sim.Fused || !Sim.Wired || Sim.Fault!=Forecast.Defect.None)return;
+            // A running generator can still recharge a nearly flat battery.
+            // A complete outage requires the service sequence and a fresh cell.
+            if(!Sim.Fused || !Sim.Wired || Sim.Fault!=Forecast.Defect.None)return;
+            if(Sim.Energy<2 && (!Sim.Started||Sim.Energy<=0||Blackout||Isolated))return;
             bool outage=Blackout;
             Isolated=Blackout=false;Torch=false;PanelOpen=false;Key=0;
             if(!Sim.Started)Sim.Generator();
@@ -190,12 +186,21 @@ namespace Tempest
                 if(Valve<.8f)return Gate;
                 if(Strokes<3)return Pump;
                 if(Repair>=0)return Repair;
-                if(RadarLesson)return Wheel;
+                if(RadarLesson)return RadarTarget;
                 if(Book.Order>=0)return !Book.Stowed?Crate:!Book.Mounted?Unit:Wire;
                 if(Sim.Water<3 && !Sim.Applied && !Upgrade(1))return Pump;
                 if(Sim.Energy<2&&!Sim.Charging)return Ignition;
+                if(Playground&&!TargetSet)return RadarTarget;
                 return Guided?WeatherControl():-1;
             }
+        }
+        // Free play retains installed modules and first discoveries. Supplies
+        // refill here only, never during startup, repairs or scored play.
+        void TopUpPractice()
+        {
+            Sim.Energy=Sim.ChargeMax;
+            if(Connected&&Valve>=.8f)Sim.Water=Sim.Capacity;
+            Sim.HeatLoad=Sim.Stress=FaultAge=0;
         }
         void Run(float dt)
         {
@@ -214,7 +219,8 @@ namespace Tempest
             if(Upgrade(1)&&Connected&&Valve>=.8f&&!Down)Sim.Water=Mathf.Min(Sim.Capacity,Sim.Water+dt*4);
             if(Upgrade(2))Sim.HeatLoad=Mathf.Max(0,Sim.HeatLoad-2.2f*dt);
             if(Upgrade(0)&&Sim.Charging)Sim.Energy=Mathf.Min(Sim.ChargeMax,Sim.Energy+dt*9);
-            if(Sim.Applied&&Sim.Scene[4]>.75f)
+            if(Playground)TopUpPractice();
+            if(!Playground&&Sim.Applied&&Sim.Scene[4]>.75f)
             {
                 FaultAge+=dt;
                 if(FaultAge>6)CityCut=8;
@@ -227,10 +233,11 @@ namespace Tempest
                 Sim.RainTime<(First?10:Step.ProtectDam?13:18);
             float basinBefore=Sim.Basin;
             Sim.Tick(dt,InTown);
+            if(Playground)TopUpPractice();
             if(absorb)Sim.Basin=Mathf.Min(Sim.Basin,Mathf.Max(.34f,basinBefore));
             if(Book.Found!=Sim.Profile.discoveries)
             {
-                Book.Found=Sim.Profile.discoveries;Book.Credits+=Sim.LastGain; Save?.Invoke();
+                RecordDiscovery(Sim.LastGain);Save?.Invoke();
             }
             Trouble();
             CityCut=Mathf.Max(0,CityCut-dt);

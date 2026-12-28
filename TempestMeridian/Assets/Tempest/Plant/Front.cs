@@ -25,6 +25,7 @@ namespace Tempest
         public int Phenomena;
         public int Quality=2, Target;
         public bool Blackout;
+        public float LaunchClock=9;
         public float Burst,WildRain,WildSnow,WildWind,WildThunder;
         public Vector2 NativeCenter;
         public float WildWeight(float x,float z)=>Spread(NativeCenter,5.1f,x,z);

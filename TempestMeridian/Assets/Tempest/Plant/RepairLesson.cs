@@ -13,7 +13,7 @@ namespace Tempest
         // runs only on an idle station and cannot consume a mission attempt.
         public void StartRepairPractice(int part)
         {
-            if(!Free||!Book.Started||Practising||Down)return;
+            if(!Free||Playground||!Book.Started||Practising||Down)return;
             switch(part)
             {
                 case Cartridge:Sim.Breakdown(Forecast.Defect.Fuse);break;
@@ -77,7 +77,7 @@ namespace Tempest
             if(training!=0 || !career.Started || InProgress || trial.Practising)return;
             if(paused)OpenPage(-1);
             DropAll();
-            if(!trial.Free || trial.Down)Begin(true,level);
+            if(!trial.Free||trial.Playground||trial.Down)Begin(true,level);
             waitingForMap=false;
             radarAfterRepair=followWithRadar;
             repairSuccess=0;
@@ -153,7 +153,7 @@ namespace Tempest
             {
                 bool placed=trial.Loose==Target(id);
                 action.color=Hue(placed?Mint:Gold);
-                action.text=placed?"Pusť součástku":"Přesuň díl do modrého kruhu";
+                action.text=TransferHint(held);
             }
             else if(held==id && trial.ReadyToRelease(id))
             {

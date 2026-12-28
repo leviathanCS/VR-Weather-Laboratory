@@ -35,6 +35,7 @@ namespace Tempest
             else Region();
             if(saplings.Count>0) BuildOrchard();
             BuildAftermath();
+            BuildOutcomes();
             UploadMaps();
             swatches.Apply(false, false);
             Climate(0,0,0,0,0);
@@ -66,7 +67,11 @@ namespace Tempest
         {
             if (!train) return;
             time += dt;
-            if(city==3)raceTime+=dt*(.17f+.63f*(front==null?wind:front.WindAt(2.2f,Canal)))*(1-.98f*frozen);
+            if(city==3)
+            {
+                raceSpeed=(.17f+.63f*(front==null?wind:front.WindAt(2.2f,Canal)))*(1-.98f*frozen)*(1-.52f*flood);
+                raceTime+=dt*raceSpeed;
+            }
             gust += dt * (.22f + 2.8f * wind);
             travel += dt * (1f - Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.48f,flood)));
             if (front==null || !front.Blackout) electricTime+=dt * power * (1f - Mathf.InverseLerp(.08f,.48f,flood));
@@ -77,8 +82,8 @@ namespace Tempest
             UpdateWater();
             DriveWind(dt,wind);
             // Both craft remain between bridge piers, even on a flooded street.
-            launch.localRotation = Quaternion.Euler((1f+wind*5f)*Mathf.Sin(time*2.35f), 0, 1.65f*Mathf.Sin(time*2.04f));
-            sail.localRotation = Quaternion.Euler((2f+wind*7f)*Mathf.Cos(time*1.9f), 0, 1.3f*Mathf.Sin(time*2.4f));
+            RideWater(launch,0,.5904f*Mathf.Cos(time*.24f-.8f),dt);
+            RideWater(sail,1,-.3863f*Mathf.Sin(time*.174f),dt);
             if (rotor)
             {
                 rotor.localPosition = rotorCenter;

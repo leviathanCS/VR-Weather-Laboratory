@@ -25,7 +25,7 @@ namespace Tempest
             // The central piste rises from the village edge, widening towards the ridge.
             Vector3 foot=Slope(0,11.141f),summit=Slope(0,25.141f);
             Lane(foot,summit,19.84f,0xb6d5e5);
-            Lane(foot+Y*.006f,summit+Y*.006f,7.945f,Snow);
+            Lane(foot+Y*.006f,summit+Y*.006f,7.945f,0x8B9B9D);
             Box(Ice,summit-Y*3.114f,19.84f,6.219f,.215f);
             for(int s=-1;s<=1;s+=2)
             {
@@ -108,17 +108,7 @@ namespace Tempest
                 Box(WindowGold,V(0,-.601f,-.292f),.303f,.029f,.018f);
                 if(i==0)train=Finish("Ascent gondola");else motionA=Finish("Return gondola");
             }
-            for(int i=-1;i<=1;i++)
-            {
-                Vector3 p=V(i*.542f,.03f,0);
-                Person(p,i==0?Signal:i==-1?Teal:Hazard);
-                for(int j=-1;j<=1;j+=2)
-                {
-                    Box(Iron,p+V(.041f*j,0,0),.027f,.022f,.381f);
-                    Rod(Nickel,p+V(.056f*j,.171f,-.06f),p+V(.103f*j,0,.171f),.012f);
-                }
-            }
-            motionB=Finish("Slalom skiers");
+            GroomSlope();
             for(int j=0;j<36;j++)
             {
                 Vector3 p=V(Range(-2.17f,2.17f),Range(-.237f,.114f),Range(-.562f,.421f));
@@ -135,16 +125,13 @@ namespace Tempest
             motionA.localPosition=SkiCable(1-u)+X*.287f;
             train.localRotation=Quaternion.Euler(0,-20,Mathf.Sin(gust)*3);
             motionA.localRotation=Quaternion.Euler(0,-20,Mathf.Sin(gust+.91f)*3);
-            float slopeZ=24.51f-Mathf.Repeat(time*1.899f,12.969f);
-            motionB.localPosition=Slope(.625f*Mathf.Sin(slopeZ*1.213f),slopeZ,.038f);
-            motionB.localRotation=Quaternion.Euler(-22,-29*Mathf.Cos(slopeZ*1.213f),0);
             bool avalanche=front!=null && (front.SnowAt(-3.5f,17.4f)>.18f ||
                 front.SnowCoverAt(-3.5f,17.4f)>.23f) && front.WindAt(-3.5f,17.4f)>.311f;
             if(avalanche || slideAge>0)slideAge=Mathf.Repeat(slideAge+dt,7.5f);
             if(!avalanche && slideAge>5.6f)slideAge=0;
             bool falling=slideAge>.02f && slideAge<5.4f;
             Show(snowSlide,falling);
-            Show(motionB,!falling);
+            Ski(dt,falling);
             if(!falling)return;
             float t=slideAge/5.4f;
             float z=24.18f-12.969f*t*t;

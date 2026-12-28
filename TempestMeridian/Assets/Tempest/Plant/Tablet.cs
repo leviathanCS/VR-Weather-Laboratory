@@ -24,6 +24,8 @@ namespace Tempest
             {
                 if(ControllerLessonActive)return k.layer==ControllerPage;
                 if(k.layer>=0 && k.layer!=page)return false;
+                if(k.id==214)return career.HasReceipt;
+                if(k.id==213)return Playable(chapter*Career.PerCity);
                 if(k.id==36)return Playable(selectedJob);
                 if(k.id==125)return InProgress;
                 if(k.id==63)return InProgress&&level>0;
@@ -33,8 +35,8 @@ namespace Tempest
                 if(k.id==204)return !PreparingDrill&&!InProgress&&training==0&&career.Started&&!trial.RadarLesson;
                 if(k.id==109)return PreparingDrill||InProgress||training!=0||trial.Practising;
                 if(k.id>=70&&k.id<=79)return !Calibrating;
-                if(k.id==122&&k.layer<0)return !PreparingDrill&&!RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&career.Started&&training==0&&!trial.Practising;
-                if(k.id==169)return !RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&page!=0;
+                if(k.id==122&&k.layer<0)return !ReadingReceipt&&!PreparingDrill&&!RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&career.Started&&training==0&&!trial.Practising;
+                if(k.id==169)return !ReadingReceipt&&!RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&page!=0;
                 return true;
             }
             if(k.id==89)return !xr&&training==0&&InProgress&&level>0;
@@ -43,7 +45,7 @@ namespace Tempest
             if(k.id==17&&(PreparingDrill||trial.Practising))return false;
             return !Calibrating||k.id==4;
         }
-        bool RoutePage=>page==Home||page==Region||page==Brief;
+        bool RoutePage=>page==Home||page==Region;
         void MakeTablet()
         {
             Fill(menu,0,0,1032,696,"091922");
@@ -70,7 +72,7 @@ namespace Tempest
             BuildIndex();
             MakeOptions();
             MakeOverview();
-            BuildRoutes();
+            BuildRoutes();BuildReceipt();
             buildingLayer=-2;
             KeyAt(menu,18,405,292,118,82,"×",54);
             KeyAt(menu,122,-237,-292,452,78,"Mapa misí",28);
@@ -85,19 +87,24 @@ namespace Tempest
                 id=-1;
             }
             if(id==Home||id==Region)waitingForMap=false;
-            DropAll();
+            if(ReceiptBusy)hud.position=tabletSeat;
+            queuedReceipt=null;animatingTicket=false;
+            DropAll(spot==6&&trial.AtRest(SalesSample));
             if(!paused)chapter=level;
             bool moved=!paused||id<0;
             paused=id>=0;page=Mathf.Max(0,id);
             if(paused)Header("");
-            if(!paused){padHand=null;holdPad=false;pendingJob=-1;}
+            if(!paused){padHand=null;holdPad=false;pendingJob=pendingPlay=-1;}
             if(moved||padHand==null&&!xr)FitGuide();
+            if(xr&&paused&&moved&&!ReadingReceipt)padHelpUntil=Time.unscaledTime+3.6f;
             changeTime=Time.unscaledTime;
             refresh=0;
         }
         void Command(int id)
         {
+            if(id>=214&&id<=218){TicketAction(id);return;}
             if(id==200||id==201){LessonButton(id);return;}
+            if(id==213&&page==Region){OpenPlayground(chapter);return;}
             if(id==202){StartControllerLessons(true);return;}
             if(id==203){if(trial.RadarLesson)SkipRadarLesson();else StartRadarLesson();return;}
             if(id==204){if(trial.RepairLesson)FinishRepairLesson(true);else OpenPage(RepairPage);return;}
@@ -119,13 +126,14 @@ namespace Tempest
             else if(id>=150&&id<160){recipe=sheet*10+id-150;OpenPage(2);}
             else if(id>=160&&id<=162)sheet=id-160;
             else if(id==123){pendingJob=-1;OpenPage(-1);}
+            else if(id==124&&page==ConfirmSwitch&&pendingPlay>=0)OpenPlayground(pendingPlay);
             else if(id==124&&page==ConfirmSwitch&&pendingJob==selectedJob)
             {
                 pendingJob=-1;
                 Launch(selectedJob);
             }
             else if(id==125&&InProgress){chapter=level;SelectJob(trial.Job);}
-            else if(id==126)OpenPage(Region);
+            else if(id==126)PreviewCity(level);
             else if(id>=130&&id<140)PreviewCity(id-130);
             refresh=0;
         }
@@ -136,22 +144,23 @@ namespace Tempest
         void UpdateTablet()
         {
             helpInput.enabled=page==0;
-            pageHead.enabled=!RoutePage;
+            pageHead.enabled=!RoutePage&&!ReadingReceipt;
             pageHead.resizeTextMaxSize=39;
             copy.enabled=page==0||page==2||page==ConfirmSwitch;
             copy.rectTransform.anchoredPosition=new Vector2(0,page==0?141:95);
             copy.rectTransform.sizeDelta=new Vector2(938,page==0?149:221);
             copy.alignment=TextAnchor.MiddleCenter;
             footer.enabled=page==RepairPage||page==2||page==7||page==Index||page==6;
-            ShowRoutes();ShowOverview();ShowControllerLessons();
+            ShowIllustrations();ShowRoutes();ShowOverview();ShowControllerLessons();DrawReceipt();
             if(ExtraPages())return;
             switch(page)
             {
                 case 0:
                     Header(manualTwo?"Servis stanice":"Ovládání a nastavení");
                     copy.text=manualTwo?
-                        "Pusť díl u pokladny a potvrď nákup. Pak ho zapoj v dílně.\nVodu doplň pumpou. Klíček dobíjí baterii.\nPři výpadku zapni svítilnu, otevři kryt a odpoj proud.\nVlož označený díl a otoč klíčkem.":
-                        xr?Controls():"Levým táhni, pravým se rozhlížej.\nW A S D   Chůze      1 až 7   Přesun      R   Vycentrovat\nKolem otáčej po obvodu. Páku stáhni dolů.\nT   Mise     M   Přesun     F   Rada     H   Manuál     Esc   Zpět";
+                        (xr?ApproachKey+"   S dílem k zásuvce nebo k pokladně. Pusť ho až u cíle.\n":"V obchodě pusť díl a nákup potvrď na pokladně.\n")+
+                        "Díl můžeš odložit na desku. Vodu doplníš pumpou.\nPři výpadku rozsviť, otevři kryt a odpoj proud.\nVlož označený díl a otoč klíčkem.":
+                        xr?Controls():"Levým táhni, pravým se rozhlížej.\nW A S D   Chůze      1 až 7   Přesun      R   Vycentrovat\nNa radaru klikni na cíl. Kolem otáčej po obvodu.\nT   Mise     M   Přesun     F   Rada     H   Manuál     Esc   Zpět";
                     ChangeLabel(204,trial.RepairLesson?"Přeskočit opravu":"Trénink oprav");
                     ChangeLabel(203,trial.RadarLesson?"Přeskočit radar":"Trénink radaru");
                     ChangeLabel(30,"Kvalita   /   "+(career.Quality<0?"Auto":career.Quality==0?"Quest 2":career.Quality==1?"Quest 3":"Mac"));
@@ -163,11 +172,15 @@ namespace Tempest
                 case 2:
                     bool found=Forecast.Has(career.Found,recipe);
                     Header(Forecast.Events[recipe]+"    •    "+(found?"Objeveno":"Neobjeveno"));
+                    copy.rectTransform.anchoredPosition=new Vector2(247,94);
+                    copy.rectTransform.sizeDelta=new Vector2(435,217);
+                    copy.alignment=TextAnchor.MiddleLeft;
                     copy.text=found?Forecast.Recipes[recipe]:Forecast.Clues[recipe];
                     footer.text=(recipe+1)+" / 30";break;
                 case ConfirmSwitch:
-                    Header("Změnit misi?");
-                    copy.text="Aktuální pokus skončí. Splněné mise ti zůstanou.\n\n"+Forecast.Orders[pendingJob].Name;
+                    Header(pendingPlay>=0?"Přejít do volné hry?":"Změnit misi?");
+                    ChangeLabel(124,pendingPlay>=0?"Volná hra":"Spustit novou");
+                    copy.text="Aktuální pokus skončí. Splněné mise ti zůstanou.\n\n"+(pendingPlay>=0?Forecast.Cities[pendingPlay]+"   /   Bez časového limitu":Forecast.Orders[pendingJob].Name);
                     break;
             }
         }

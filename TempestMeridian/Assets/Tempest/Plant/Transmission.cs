@@ -9,9 +9,10 @@ namespace Tempest
         Text regionTag,request,objective,timer,payment;
         RawImage viewfinder;
         Image progressStrip;
-        readonly RenderTexture[] regions=new RenderTexture[10];
+        RenderTexture districtImage;
         float cameraDue,boardDue;
-        int capturedRegion=-1,capturedSite=-1;
+        int capturedRegion=-1,capturedSite=-1,feedFrame=-1,feedStep=-1;
+        float refreshAfter;
         void BuildMonitor()
         {
             var f=guideParts.Part("Regional dispatch",new Vector3(-1.045f,1.93f,-1.175f));
@@ -55,18 +56,28 @@ namespace Tempest
         {
             float now=Time.unscaledTime;
             PrepareDistrictFeed();
-            if(relay.enabled)relay.enabled=false;
-            if(regions[level]==null)
+            // Launching a mission calls Draw twice before the next render.
+            // Keep the new camera scheduled until it has had a frame to draw.
+            if(relay.enabled&&feedFrame!=Time.frameCount)relay.enabled=false;
+            // The one live screen only needs one target across all ten cities.
+            if(!districtImage)districtImage=new RenderTexture(384,216,16,RenderTextureFormat.ARGB32){name="District monitor"};
+            if(!districtImage.IsCreated())
             {
-                var rt=new RenderTexture(384,216,16,RenderTextureFormat.ARGB32){name="Network feed "+level};
-                rt.Create();regions[level]=rt;
+                districtImage.Create();
+                capturedRegion=-1;
             }
             int focus=trial.Free?trial.Sky.Target:trial.GoalSite;
-            if(capturedRegion!=level||capturedSite!=focus||now>=cameraDue&&spot==2&&!paused)
+            // Sample at milestones so a short shower is visible on the
+            // monitor. The headset never renders a second view continuously.
+            int step=trial.Free?0:Mathf.FloorToInt(4*Mathf.Clamp01(trial.Progress));
+            bool changed=step!=feedStep&&now>=refreshAfter;
+            if(capturedRegion!=level||capturedSite!=focus||spot==2&&!paused&&(now>=cameraDue||changed))
             {
                 cameraDue=now+(xr?3.5f:1.55f);
+                refreshAfter=now+(xr?1f:.72f);
+                feedFrame=Time.frameCount;feedStep=step;
                 capturedRegion=level;capturedSite=focus;
-                viewfinder.texture=relay.targetTexture=regions[level];
+                viewfinder.texture=relay.targetTexture=districtImage;
                 Vector2 site=Front.Sites[focus];
                 Vector3 point=new Vector3(site.x,.62f,site.y);
                 relay.transform.SetPositionAndRotation(new Vector3(site.x+.85f,3.55f,Mathf.Max(1.55f,site.y-4.8f)),Quaternion.identity);
@@ -78,20 +89,21 @@ namespace Tempest
             int done=CompletedIn(level);
             regionTag.text=Forecast.Cities[level].ToUpperInvariant()+"    /    "+done+" z 5";
             timer.text=t.Guided && t.Timed?Clock(Mathf.Ceil(t.Remaining)):"";
-            request.text=t.Over?(t.Won?"Mise splněna":t.Damage>=75?"Pole zaplavené":"Čas vypršel"):
-                t.Free?(career.Started?"Stanice připravena":"Spuštění stanice"):t.Task.Name;
+            request.text=t.Over?(t.Won?"Mise splněna":t.Job==0&&t.Damage>=75?"Pole zaplavené":"Čas vypršel"):
+                t.Playground?"Volná hra":t.Free?(career.Started?"Stanice připravena":"Spuštění stanice"):t.Task.Name;
             objective.text=t.Over?(t.Won?t.FinalScore+" bodů   •   "+t.Stars+" / 3 hvězd":"Zkus to znovu"):
-                t.Free?(career.Started?TabletKey+"   /   Vybrat misi":NextInstruction()):
-                t.Site(t.GoalSite)+"   /   "+t.Objective;
-            float progress=t.Free?done*.2f:t.Won?1:t.Progress;
+                t.Playground?t.Site(t.Sky.Target)+"   /   Bez časového limitu":t.Free?(career.Started?TabletKey+"   /   Vybrat misi":NextInstruction()):
+                t.Site(t.GoalSite)+"\n"+t.Objective;
+            float progress=t.Playground?0:t.Free?done*.2f:t.Won?1:t.Progress;
             progressStrip.rectTransform.sizeDelta=new Vector2(Mathf.Max(1,528*progress),29);
             payment.text=t.Over?(t.Won?"+"+t.Earned+" kr.    "+CompletionNote():TabletKey+"   /   Mapa misí"):
-                t.Free?career.Credits+" kr.":Mathf.FloorToInt(progress*100)+" %      "+RewardFor(t.Job)+" kr.";
+                t.Free?career.Credits+" kr.":t.First?"Odměna   "+RewardFor(t.Job)+" kr.":
+                Mathf.FloorToInt(progress*100)+" %      "+RewardFor(t.Job)+" kr.";
         }
         void CloseMonitor()
         {
             if(relay){relay.enabled=false;relay.targetTexture=null;}
-            foreach(var r in regions)if(r){r.Release();Destroy(r);}
+            if(districtImage){districtImage.Release();Destroy(districtImage);}
         }
     }
 }

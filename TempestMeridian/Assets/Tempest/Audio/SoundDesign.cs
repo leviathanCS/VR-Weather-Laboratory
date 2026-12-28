@@ -8,7 +8,7 @@ namespace Tempest
         public const int Rate = 24000;
         public static readonly string[] Controls =
             { "press", "grab", "drop", "success", "error", "win", "start", "refill", "travel",
-              "generator", "plug", "fault", "discovery", "activate", "pump", "ratchet",
+              "generator", "plug", "fault", "discovery", "activate", "fastRelease", "pump", "ratchet",
               "chain", "step", "valve", "hose", "lever", "latch", "alarm", "lock", "fuse", "cable",
               "key", "aim", "crate", "lift", "steam", "door", "shutdown", "restart", "shutters" };
         public static readonly string[] Ambience =
@@ -312,35 +312,38 @@ namespace Tempest
                     Note(.32f, 1175, .76f);
                     Note(.55f, 1479, 1.04f);
                     break;
+                case "fastRelease":
                 case "activate":
                     // Latch, sequential contactors, turbine run-up, pressure wave and release.
-                    Begin(4.05f);
+                    float run=key=="fastRelease"?.5f:1;
+                    float atPeak=RainTrial.ImpactAt*run;
+                    Begin(atPeak+2.71f);
                     Rail(.014f,.54f);
                     Impact(.078f,464,.6f);
                     Impact(.206f,730,.4f);
                     Tone(.037f,.493f,151,53,.42f,2f,.02f);
-                    for(int i=0;i<6;i++)
+                    for(int i=0;i<RainTrial.ContactCount;i++)
                     {
-                        float at=.12f+i*.197f-.007f*i*i;
+                        float at=run*RainTrial.ContactAt(i);
                         Impact(at,263+i*81,.268f-.021f*i);
                         Friction(at,.22f,.33f,.54f,.115f);
                     }
-                    Tone(.128f,1.27f,61,163,.38f,.04f,.22f);
-                    Tone(.145f,1.242f,123,327,.21f,.01f,.43f);
-                    Tone(.238f,1.13f,412,978,.091f,.1f,.53f);
-                    Tone(.563f,.82f,479,979,.084f,.12f,.47f);
-                    Friction(.891f,.49f,.31f,.68f,.18f);
-                    Impact(1.341f,202,.73f);
-                    Burst(1.366f,.84f,.47f);
-                    Tone(1.349f,1.48f,147,36,.67f,3.8f,.011f);
-                    Tone(1.356f,1.31f,225,78,.31f,3.6f,.03f);
-                    Tone(1.377f,2.59f,89,55,.38f,2.9f,.145f);
-                    Friction(1.363f,2.23f,.94f,.38f,.053f);
-                    Friction(1.425f,1.64f,.42f,.74f,.25f);
-                    Tone(1.408f,1.93f,493,494,.147f,3f,.074f);
-                    Tone(1.486f,2.05f,739,742,.10f,3f,.121f);
-                    Tone(1.603f,2.32f,988,986,.082f,3.9f,.189f);
-                    Tone(1.686f,1.97f,1480,1476,.037f,4.52f,.154f);
+                    Tone(run*.128f,run*1.27f,61,163,.38f,.04f,.22f);
+                    Tone(run*.145f,run*1.242f,123,327,.21f,.01f,.43f);
+                    Tone(run*.238f,run*1.13f,412,978,.091f,.1f,.53f);
+                    Tone(run*.563f,run*.82f,479,979,.084f,.12f,.47f);
+                    Friction(run*.891f,run*.49f,.31f,.68f,.18f);
+                    Impact(atPeak+.001f,202,.78f);
+                    Burst(atPeak+.026f,.84f,.49f);
+                    Tone(atPeak+.009f,1.48f,147,36,.67f,3.8f,.011f);
+                    Tone(atPeak+.016f,1.31f,225,78,.31f,3.6f,.03f);
+                    Tone(atPeak+.037f,2.59f,89,55,.38f,2.9f,.145f);
+                    Friction(atPeak+.023f,2.23f,.94f,.38f,.053f);
+                    Friction(atPeak+.085f,1.64f,.42f,.74f,.25f);
+                    Tone(atPeak+.068f,1.93f,493,494,.147f,3f,.074f);
+                    Tone(atPeak+.146f,2.05f,739,742,.10f,3f,.121f);
+                    Tone(atPeak+.263f,2.32f,988,986,.082f,3.9f,.189f);
+                    Tone(atPeak+.346f,1.97f,1480,1476,.037f,4.52f,.154f);
                     break;
                 case "city":
                     Begin(12.4f, true);

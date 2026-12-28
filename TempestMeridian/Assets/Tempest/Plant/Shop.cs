@@ -11,12 +11,12 @@ namespace Tempest
         Hand shopHand;
         RainTrial shopTrial;
         float retract,shopFlight;
-        Vector3 launchPosition,mouseStart;
+        Vector3 launchPosition,mouseStart,shopOffset;
         Quaternion launchRotation,handStart,inspectionRotation;
         readonly float[] pressUntil=new float[3];
         int previousStock=-2,previousCash=-1,previousOwned=-1,previousProgress=-2,previousState=-1;
         readonly int[] priceState={-1,-1,-1,-1,-1,-1,-1,-1};
-        bool OnCounter=>shop>=0 && shopHand==null && shopFlight>=1;
+        bool OnCounter=>shop>=0 && shopHand==null && shopFlight>=1&&!trial.AtRest(SalesSample);
         bool InStore=>spot==6 && trial.Book.Order<0 && retract<=.001f && !trial.Practising &&
             training==0 && !PreparingDrill && !trial.Blackout;
         sealed partial class Hand
@@ -36,6 +36,8 @@ namespace Tempest
                 shopHand=null;
             }
             if(hands!=null)foreach(var h in hands)h.ShopHover=-1;
+            if(shopTrial!=null)shopTrial.Placed[SalesSample]=default;
+            workBench?.Take(SalesSample);
             shop=-1;shopFlight=0;refresh=0;
         }
 
@@ -80,7 +82,8 @@ namespace Tempest
             }
             for(int i=1;i<=2;i++)
             {
-                float depth=Time.unscaledTime<pressUntil[i]?.023f:ShopHovered(DisplayId+i)?-.009f:0;
+                float press=StrokeFor(DisplayId+i);
+                float depth=Time.unscaledTime<pressUntil[i]?.023f:press>0?.023f*press:ShopHovered(DisplayId+i)?-.009f:0;
                 var target=CounterSpace(i)+Vector3.forward*depth;
                 var cap=shopCaps[i];
                 cap.localPosition=Vector3.MoveTowards(cap.localPosition,target,dt*.57f);
@@ -143,15 +146,42 @@ namespace Tempest
             var model=samples[shop];
             bool holding=shopHand!=null;
             var eye=Eye.transform;
+            if(!holding&&trial.AtRest(SalesSample))
+            {
+                var rest=trial.Placed[SalesSample];
+                model.SetLocalPositionAndRotation(rest.Position,rest.Rotation);
+                model.localScale=Vector3.one*.70f;return;
+            }
             Vector3 p;
             Quaternion q;
             float size;
             if(holding && xr)
             {
-                var grip=shopHand.Grip;
-                p=shopHand.Palm+grip.forward*.115f;
-                q=grip.rotation*Quaternion.Inverse(handStart)*inspectionRotation;
                 size=.70f;
+                q=shopHand.RawRotation*Quaternion.Inverse(handStart)*inspectionRotation;
+                // Rotate around the grip so the base never pivots through the fingers.
+                p=shopHand.Palm-q*shopOffset;
+                if(shopHand.Near)
+                {
+                    var local=shopCarriage.InverseTransformPoint(p);
+                    float forward=ShelfSpace(shop).z;
+                    // Keep the preview in front of the rack and on our side
+                    // of the delivery counter while turning it in the hand.
+                    float gap=Mathf.Clamp01((Quaternion.Angle(q,shopCarriage.rotation)-5)/52f);
+                    local.z=Mathf.Min(local.z,Mathf.Lerp(forward,-.778f,gap));
+                    if(DirectOnly)
+                    {
+                        // Allow a resting model to be lifted from the ledge
+                        // without snapping it towards the player on pickup.
+                        local.y=Mathf.Max(local.y,.077f);
+                    }
+                    else
+                    {
+                        if(local.y<1.14f&&local.z>-.92f)local.z=-.92f;
+                        local.y=Mathf.Max(local.y,.10f);
+                    }
+                    p=shopCarriage.TransformPoint(local);
+                }
             }
             else if(holding)
             {
@@ -171,7 +201,20 @@ namespace Tempest
             float blend=Mathf.SmoothStep(0,1,shopFlight);
             var place=Vector3.Lerp(launchPosition,p,blend);
             if(!holding)place+=Vector3.up*(.1f*4*blend*(1-blend));
-            model.SetPositionAndRotation(place,Quaternion.Slerp(launchRotation,q,blend));
+            var newTurn=Quaternion.Slerp(launchRotation,q,blend);
+            if(holding&&shopHand.Near&&DirectOnly&&shopFlight>=1)
+            {
+                var wanted=place-model.position;
+                var advance=shopHand.Skin.Carry(Surfaces,SurfaceId.Stock+shop,model.position,wanted,model.rotation);
+                bool obstructed=(wanted-advance).sqrMagnitude>.000484f;
+                if(obstructed&&!shopHand.CarryBlocked)shopHand.Pulse(.26f,.044f);
+                shopHand.CarryBlocked=obstructed;
+                place=model.position+advance;
+            }
+            if(holding&&xr&&dt>0)
+                shopHand.TrackPart(model.localPosition,shopCarriage.InverseTransformPoint(place),
+                    model.localRotation,Quaternion.Inverse(shopCarriage.rotation)*newTurn);
+            model.SetPositionAndRotation(place,newTurn);
             model.localScale=Vector3.MoveTowards(model.localScale,Vector3.one*size,dt*2);
         }
 
@@ -181,14 +224,26 @@ namespace Tempest
             return d/Mathf.Max(.08f,d.z);
         }
 
-        void TakeSample(Hand h,int item,Ray ray)
+        void TakeSample(Hand h,int item,Ray ray,bool near)
         {
-            shop=item;shopHand=h;
+            bool change=shopHand!=null&&h!=shopHand;
+            bool floor=shop==item&&trial.AtRest(SalesSample);
+            if(change)
+            {
+                shopHand.Near=false;shopHand.WaitRelease=true;shopHand.GripWindow=0;
+                shopHand.Pulse(.17f,.028f);
+            }
+            trial.Placed[SalesSample]=default;
+            workBench?.Take(SalesSample);
+            shop=item;shopHand=h;h.Near=near;h.CarryBlocked=false;h.GripWindow=0;h.Speed=h.Spin=Vector3.zero;
             FlyFromHere();
             if(xr)
             {
-                handStart=h.Grip.rotation;
-                inspectionRotation=Quaternion.LookRotation(Eye.transform.forward,Eye.transform.up);
+                handStart=h.RawRotation;
+                inspectionRotation=change||floor?samples[shop].rotation:shopCarriage.rotation;
+                shopOffset=change||floor?Quaternion.Inverse(inspectionRotation)*(h.Palm-samples[shop].position):
+                    ServiceBay.ModuleGrip*.7f+Quaternion.Euler(-22,0,0)*new Vector3(0,.027f*.7f+.0325f,-.0275f);
+                if(change||floor)shopFlight=1;
             }
             else
             {
@@ -210,11 +265,23 @@ namespace Tempest
                     var delta=MousePlane(ray)-mouseStart;
                     inspectionRotation=Quaternion.Euler(-12+delta.y*206,23-delta.x*206,0);
                 }
-                MoveSample(0);
+                if(!xr)MoveSample(0);
                 return;
             }
             // Letting go cannot pay, even directly over the green cap.
+            var part=samples[shop];
+            bool local=h.Near&&DirectOnly;
+            h.Near=false;
             FlyFromHere();shopHand=null;
+            var at=part.localPosition;
+            var stand=CounterSpace(0);
+            bool offered=Mathf.Abs(at.x-stand.x)<.271f&&Mathf.Abs(at.z-stand.z)<.275f&&
+                at.y>1.16f&&at.y<1.71f;
+            if(local&&!offered)
+            {
+                PhysicsBench.Drop(trial,SalesSample,at,part.localRotation,h.Speed,h.Spin);
+                h.Pulse(.15f,.03f);refresh=0;return;
+            }
             h.Pulse(.47f,.055f);sounds.Play("latch");refresh=0;
         }
 
@@ -310,6 +377,10 @@ namespace Tempest
             if(!InStore || transition>0)return false;
             if(shopHand!=null)
             {
+                if(shop>=0&&shopHand.Near&&h.AcceptContact&&h.Reaches(SurfaceId.Stock+shop,.007f))
+                {
+                    TakeSample(h,shop,ray,true);return true;
+                }
                 // The holding controller is processed before generic UI hit tests.
                 h.ShopHover=-1;
                 HideShopRay(h);
@@ -322,8 +393,20 @@ namespace Tempest
                 int fingertip=NearShop(h.Glove.Point);
                 if(fingertip>=ReturnId)id=fingertip;
             }
+            if(xr)
+            {
+                int nearPart=-1;
+                float closest=.007f;
+                for(int i=0;i<samples.Length;i++)
+                {
+                    float d=h.Skin.Gap(SurfaceId.Stock+i);
+                    if(d<closest&&h.Reaches(SurfaceId.Stock+i,.007f)){nearPart=i;closest=d;}
+                }
+                if(nearPart>=0)id=nearPart==shop?DisplayId:nearPart;
+                else if(id<ReturnId)id=-1;
+            }
             bool near=id>=0;
-            if(!near)id=RayShop(ray,out depth);
+            if(!near&&!DirectOnly)id=RayShop(ray,out depth);
             if(h.ShopHover!=id)
             {
                 if(near && id>=0 && !pressed)h.Pulse(.09f,.022f);
@@ -341,17 +424,23 @@ namespace Tempest
                 h.Line.localScale=new Vector3(.0017f,.0017f,depth);
                 h.Tip.localScale=Vector3.one;
             }
-            if(!pressed)return true;
+            // The side grip carries stock. Only the index trigger or a
+            // deliberate physical stroke can operate the register caps.
+            bool arrived=near&&id<ReturnId&&h.AcceptContact;
+            if(!pressed&&!arrived||xr&&id>=ReturnId&&(DirectOnly||!h.Confirm))return true;
             if(id>=ReturnId)CounterButton(h,id);
-            else TakeSample(h,id==DisplayId?shop:id,ray);
+            else TakeSample(h,id==DisplayId?shop:id,ray,near);
             return true;
         }
 
         string ShopPrompt()
         {
-            if(shopHand!=null)return xr?"Otoč zápěstím   /   Pusť díl":"Tažením otáčej   /   Pak pusť";
+            if(shopHand!=null)return DirectOnly?
+                (Mathf.Abs(samples[shop].localPosition.x-RegisterX)<.3f?"Polož díl na stojánek":ApproachKey+"   /   K pokladně"):
+                xr?"Otoč zápěstím   /   Pusť díl":"Tažením otáčej   /   Pak pusť";
             if(shop>=0)
             {
+                if(trial.AtRest(SalesSample))return ApproachKey+"   /   Zvedni díl";
                 if(!OnCounter)return "Díl míří na pokladnu";
                 var book=trial.Book;
                 if(book.Has(shop))return "Zapojeno   /   Vyber jiný díl";

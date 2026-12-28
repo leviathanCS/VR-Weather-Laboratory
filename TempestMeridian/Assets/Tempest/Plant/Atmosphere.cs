@@ -14,7 +14,7 @@ namespace Tempest
                 shiftDetails=new ShiftDetails(transform,sounds);
                 weather.Lightning+=shiftDetails.Lightning;
             }
-            shiftDetails.Advance(dt,level,spot,trial.Sky,trial.Blackout,city.FireIntensity);
+            shiftDetails.Advance(dt,level,spot,trial.Sky,trial.Blackout,city.FireIntensity,trial.Sim.Applied);
         }
 
         void CloseAtmosphere()
@@ -35,6 +35,7 @@ namespace Tempest
         static readonly Vector3 desk=P(2.435f,1.04f,-5.546f);
         static readonly Vector3 mug=desk+P(-.373f,0,.027f);
         static readonly Quaternion face=Quaternion.Euler(0,180,0);
+        static readonly int StationWeather=Shader.PropertyToID("_StationWeather");
         static readonly int Interior=Shader.PropertyToID("_TempestInterior"), Dew=Shader.PropertyToID("_Dew");
         const int Ink=0x10212A, Slate=0x30464D, Marine=0x176370, Green=0x468D85, Rim=0xADB7B2,
             Copper=0xC27741, Gold=0xE2B35E, Warm=0xFFF3CB, Paper=0xEDE1BD, White=0xFBFAEA,
@@ -44,8 +45,12 @@ namespace Tempest
         readonly Forge frame;
         readonly Transform[] hour=new Transform[2],minute=new Transform[2],pages=new Transform[2];
         readonly System.Random random=new System.Random(2087);
-        readonly Material glass;
-        readonly Mesh moisture;
+        readonly Material glass,rime;
+        readonly Mesh moisture,ice;
+        readonly MeshRenderer edgeIce;
+        public float Frost {get;private set;}
+        public float Condensation=>wet;
+        float storm;
         Transform blades,sash;
         float age,angle,speed=1,wet,quakeAge=3,ballastAge=8,nextFailure=27,deadTime=1.6f;
         bool failure;
@@ -64,6 +69,8 @@ namespace Tempest
             frame.Finish();
             glass=new Material(Resources.Load<Shader>("Dew")){name="Condensation and coffee vapour"};
             moisture=Droplets(frame.Root,glass);
+            rime=new Material(Resources.Load<Shader>("Frost")){name="Feather ice",mainTexture=Resources.Load<Texture2D>("Rime")};
+            ice=FrostBorder(sash,rime,out edgeIce);
         }
 
         static void Shelf(Forge f)
@@ -261,6 +268,7 @@ namespace Tempest
         {
             var pane=f.Part("Spring-mounted gasket",Vector3.zero);
             sash=pane.Root;
+            pane.Pane(P(0,2,1.175f),P(6.65f,2.60f,.025f));
             for(int s=-1;s<=1;s+=2)
             {
                 // Both edges move as one frame. The central skyline remains unobstructed.
@@ -277,6 +285,33 @@ namespace Tempest
                     if(k%2==0)pane.Box(r-X*.078f,P(.067f,.018f,.007f),Ink);
                 }
             }
+        }
+
+        // A four-sided rim leaves the viewing area unshaded even during a blizzard.
+        static Mesh FrostBorder(Transform parent,Material frost,out MeshRenderer edge)
+        {
+            var v=new List<Vector3>(16);
+            var triangles=new List<int>(24);
+            void Strip(float x,float y,float end,float top)
+            {
+                int n=v.Count;
+                v.Add(P(x,y,1.171f));v.Add(P(x,top,1.171f));v.Add(P(end,top,1.171f));v.Add(P(end,y,1.171f));
+                triangles.Add(n);triangles.Add(n+1);triangles.Add(n+2);
+                triangles.Add(n);triangles.Add(n+2);triangles.Add(n+3);
+            }
+            Strip(-3.31f,.731f,3.31f,1.345f);
+            Strip(-3.31f,2.667f,3.31f,3.281f);
+            Strip(-3.31f,1.345f,-2.696f,2.667f);
+            Strip(2.696f,1.345f,3.31f,2.667f);
+            var mesh=new Mesh{name="Observation glass edge"};
+            mesh.SetVertices(v);mesh.SetTriangles(triangles,0);mesh.UploadMeshData(true);
+            var go=Art.Node(parent,"Hoarfrost",Vector3.zero).gameObject;
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            edge=go.AddComponent<MeshRenderer>();
+            edge.sharedMaterial=frost;
+            edge.shadowCastingMode=ShadowCastingMode.Off;
+            edge.receiveShadows=false;edge.enabled=false;
+            return mesh;
         }
 
         Mesh Droplets(Transform parent,Material material)
@@ -296,11 +331,11 @@ namespace Tempest
                 indices.Add(first);indices.Add(first+1);indices.Add(first+2);
                 indices.Add(first);indices.Add(first+2);indices.Add(first+3);
             }
-            for(int i=0;i<230;i++)
+            for(int i=0;i<364;i++)
             {
                 float x=(float)random.NextDouble()*6.41f-3.205f;
                 float y=(float)random.NextDouble()*2.38f+.81f;
-                Quad(P(x,y,1.173f),i<169?0:1);
+                Quad(P(x,y,1.173f),i<257?0:1);
             }
             for(int i=0;i<13;i++)Quad(mug+Y*.141f,2);
             var mesh=new Mesh{name="Rain beads and steam ribbons"};
@@ -324,14 +359,25 @@ namespace Tempest
             if(!failure && random.NextDouble()<.55f)nextFailure=.21f;
         }
 
-        public void Advance(float dt,int level,int room,Front sky,bool outage,float fire)
+        public void Advance(float dt,int level,int room,Front sky,bool outage,float fire,bool active)
         {
             age+=dt;quakeAge+=dt;
             float dripping=Mathf.Max(sky.RainAt(0,1.34f),Mathf.Max(sky.Rain,sky.WildRain)*.59f);
             wet=Mathf.MoveTowards(wet,Mathf.Clamp01(dripping),dt*(wet<dripping?.57f:.099f));
+            float snow=Mathf.Max(sky.Snow,sky.WildSnow);
+            float chill=active?Mathf.InverseLerp(1,-12,sky.Degrees):0;
+            float freeze=Mathf.Max(chill*Mathf.Clamp01(1-sky.Sun*.38f),snow*.93f);
+            Frost=Mathf.MoveTowards(Frost,freeze,dt*(Frost<freeze?.208f:.097f+sky.Sun*.09f));
+            edgeIce.enabled=room!=3&&Frost>.002f;
+            float cloud=Mathf.Clamp01(.64f*wet+.51f*snow+.69f*Mathf.Max(sky.Thunder,sky.WildThunder));
+            storm=Mathf.MoveTowards(storm,cloud,dt*.41f);
             float quake=1-Mathf.SmoothStep(0,1,quakeAge/.77f);
-            float slide=quake*(Mathf.Sin(quakeAge*44f)+.28f*Mathf.Sin(quakeAge*88f))*.0054f;
-            sash.localPosition=P(slide,0,quake*Mathf.Sin(quakeAge*56f)*.0076f);
+            float impact=sky.LaunchClock-RainTrial.ImpactAt;
+            float shock=impact<0||impact>.68f?0:Mathf.Exp(-6.5f*impact);
+            float slide=quake*(Mathf.Sin(quakeAge*44f)+.28f*Mathf.Sin(quakeAge*88f))*.0054f+
+                shock*Mathf.Sin(impact*63)*.012f;
+            sash.localPosition=P(slide,shock*Mathf.Sin(impact*48)*.006f,
+                quake*Mathf.Sin(quakeAge*56f)*.0076f+shock*Mathf.Cos(impact*61)*.016f);
             speed=Mathf.MoveTowards(speed,outage?0:1,dt*(outage?.71f:1.55f));
             angle=Mathf.Repeat(angle+dt*speed*721f,360);
             blades.localRotation=Quaternion.AngleAxis(angle,Z);
@@ -364,7 +410,9 @@ namespace Tempest
             float lowSun=(1-Mathf.SmoothStep(0,1,Mathf.Abs(sunHeight-.086f)/.54f))*(1-wet*.65f);
             float light=speed*(1-.82f*fault);
             Shader.SetGlobalVector(Interior,new Vector4(Mathf.Max(-east,0)*lowSun,Mathf.Max(east,0)*lowSun,light,east));
-            glass.SetVector(Dew,new Vector4(age,wet,speed,slide));
+            float wave=active && sky.LaunchClock<2.1f ? sky.LaunchClock : -1;
+            Shader.SetGlobalVector(StationWeather,new Vector4(storm,Frost,Mathf.Max(quake,shock*.69f),wave));
+            glass.SetVector(Dew,new Vector4(age,wet*(1-.83f*Frost),speed,slide));
             audio.Environment(dt,level,room,sky.Hour,wet,fire,speed,!outage);
         }
 
@@ -372,6 +420,9 @@ namespace Tempest
         {
             frame.Dispose();
             Shader.SetGlobalVector(Interior,new Vector4(0,0,1,0));
+            Shader.SetGlobalVector(StationWeather,new Vector4(0,0,0,-1));
+            if(rime)Object.Destroy(rime);
+            if(ice)Object.Destroy(ice);
             if(moisture)Object.Destroy(moisture);
             if(glass)Object.Destroy(glass);
         }

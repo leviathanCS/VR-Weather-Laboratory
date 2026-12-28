@@ -7,7 +7,7 @@ namespace Tempest
         public int HintLevel;
         float burstAge=8,ambientAge;
         public int Assistance=>Job<Career.PerCity&&!Free?3:HintLevel;
-        public string Brief=>Free?"Vyber misi na tabletu":Task.Message;
+        public string Brief=>Playground?"Volná hra":Free?"Vyber misi na tabletu":Task.Message;
 
         // A natural hazard fades only as the requested weather reaches its
         // target. It is rendered separately and cannot fulfil its own mission.
@@ -25,6 +25,7 @@ namespace Tempest
             float strength=(.72f+.19f*Mathf.Sin(ambientAge*.28f))*(1-Progress);
             switch(Job)
             {
+                case 1: Natural(strength,.71f,0,.21f);break;
                 case 6: Natural(strength,0,0,.91f);break;
                 case 12: Natural(strength,.85f,0,.45f);break;
                 case 22:

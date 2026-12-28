@@ -7,15 +7,13 @@ namespace Tempest
     {
         public const int PracticeSite=4; // Porto Luma, harbour
         public bool RadarLesson {get; private set;}
-        public bool SteeringNow {get; private set;}
-        public bool AimConfirmed=>!SteeringNow && TargetSet && Sky.Target==GoalSite;
-        int previousSite;
+        public bool AimConfirmed=>TargetSet && Sky.Target==GoalSite;
 
         public void StartRadarPractice()
         {
-            if(!Free || !Book.Started || Sim.Level!=0 || Down || RepairLesson)return;
+            if(!Free || Playground || !Book.Started || Sim.Level!=0 || Down || RepairLesson)return;
             RadarLesson=true;
-            SteeringNow=TargetSet=false;
+            TargetSet=false;
             Sky.Aim((PracticeSite-1)*.2f);
             Sky.Center=Front.Sites[Sky.Target];
         }
@@ -27,54 +25,35 @@ namespace Tempest
             Save?.Invoke();
         }
 
-        // Movement previews the beam on the relief. The sector only counts
-        // after release. Losing tracking or opening a menu rolls back the turn.
-        public void BeginSteering()
+        // The relief, the nameplates and the upper display share this path.
+        // Hover alone never changes the weather. Validate before mutating the front.
+        public bool SelectSite(int index)
         {
-            if(SteeringNow||!Allowed(Wheel))return;
-            SteeringNow=true;
-            previousSite=Sky.Target;
-        }
-        void CancelSteering()
-        {
-            if(!SteeringNow)return;
-            Sky.Aim(previousSite*.2f);
-            SteeringNow=false;
-        }
-        void ReleaseWheel()
-        {
-            if(!SteeringNow)return;
-            if(Down||Over){CancelSteering();return;}
-            SteeringNow=false;
-            Sky.Aim(Sky.Target*.2f);
-            if(Sky.Target==previousSite)return;
+            if(index<0||index>=Front.Sites.Length||!Allowed(RadarTarget))return false;
+            if(TargetSet&&Sky.Target==index)return false;
+            Sky.Aim(index*.2f);
             TargetSet=true;
-            if(!AimConfirmed)
-            {
-                Sound?.Invoke("ratchet");
-                if(Assisted)Alert?.Invoke(WheelInstruction);
-                return;
-            }
-            Sound?.Invoke("aim");
-            if(RadarLesson)FinishRadarPractice();
-            else if(Guided)Alert?.Invoke("Zaměřeno   /   "+Site(GoalSite));
+            bool matched=AimConfirmed;
+            Sound?.Invoke(matched?"aim":"ratchet");
+            if(matched&&RadarLesson)FinishRadarPractice();
+            else if(Guided&&matched)Alert?.Invoke("Zaměřeno   /   "+Site(index));
+            else if(Assisted&&!matched)Alert?.Invoke(RadarInstruction);
+            return true;
         }
 
-        public string TurnDirection=>Sky.Target<GoalSite?"doprava":"doleva";
-        public string WheelInstruction=>Sky.Target==GoalSite?"Pusť volant":
-            "Otoč "+TurnDirection+"   •   "+(GoalSite+1)+"  "+Site(GoalSite);
+        public string RadarInstruction=>"Vyber na radaru   /   "+Site(GoalSite);
     }
 
     public sealed partial class Station
     {
         bool waitingForMap;
-        // Re-use the real station, input paths and six-sector dial. No
+        // Re-use the real station, input paths and six radar sites. No
         // practice job, timer, launch, payment or unlock is involved.
         void StartRadarLesson()
         {
             if(!career.Started||training!=0||InProgress||trial.RepairLesson)return;
             if(paused)OpenPage(-1);
-            if(!trial.Free||level!=0||trial.Down)Begin(true,0);
+            if(!trial.Free||trial.Playground||level!=0||trial.Down)Begin(true,0);
             waitingForMap=false;
             trial.StartRadarPractice();
             boardDue=refresh=0;
@@ -87,7 +66,7 @@ namespace Tempest
             trial.FinishRadarPractice();
             OpenPage(Home);
         }
-        void RadarPrompt(int held)
+        void RadarPrompt()
         {
             var t=trial;
             phase.text="RADAR    /    ZAMĚŘ "+(t.GoalSite+1)+"   "+t.Site(t.GoalSite).ToUpperInvariant();
@@ -96,16 +75,9 @@ namespace Tempest
                 action.text=(xr?(career.LeftHand?"X":"A"):"Mezerník")+"   /   Přejdi k radaru";
                 return;
             }
-            if(held==Wheel)
-            {
-                int i=t.Sky.Target;
-                bool hit=i==t.GoalSite;
-                action.color=Hue(hit?Mint:Gold);
-                action.text=(i+1)+"  "+t.Site(i)+"    /    "+(hit?"Pusť volant":"Otoč "+t.TurnDirection);
-                return;
-            }
-            action.text=xr?"Drž úchop a otoč volant "+t.TurnDirection:
-                "Táhni volant myší "+t.TurnDirection;
+            action.text=!xr?"Klikni na místo nebo jeho název":
+                instruments.CloseRadar?"Dotkni se místa nebo jeho názvu":
+                (DirectOnly?"":"Spoušť vybere. ")+(career.LeftHand?"X":"A")+" přiblíží na dotyk.";
         }
     }
 }

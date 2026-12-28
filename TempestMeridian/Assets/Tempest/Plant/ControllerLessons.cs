@@ -9,11 +9,12 @@ namespace Tempest
     // It never starts a new trial or moves the player, even when opened mid-mission.
     public sealed partial class Station
     {
-        const string LessonSeen="meridian.controllers.1";
+        const string LessonSeen="meridian.controllers.3";
         const int ControllerPage=20, LessonCount=8;
         bool ControllerLessonActive=>paused&&page==ControllerPage;
         int lessonStep,lessonBack,lessonHand=-1;
-        float lessonHeight,lessonProgress;
+        float lessonProgress;
+        readonly RectTransform[] lessonFigures=new RectTransform[2];
         Quaternion lessonWrist;
         RectTransform lessonCard;
         Text lessonTitle,lessonAction;
@@ -34,7 +35,7 @@ namespace Tempest
             for(int i=0;i<2;i++)
             {
                 int sign=i==0?-1:1;
-                var figure=Block(lessonCard,sign*347,8,224,432);
+                var figure=lessonFigures[i]=Block(lessonCard,sign*347,8,224,432);
                 Fill(figure,0,-52,99,191,"A9C3D0",1,7);
                 Fill(figure,0,-54,81,170,Steel,1,7);
                 controls[i,0]=Fill(figure,0,137,92,42,QuietBlue,1,7);
@@ -92,10 +93,10 @@ namespace Tempest
         void LessonButton(int id)
         {
             if(!ControllerLessonActive)return;
-            lessonHand=-1;lessonProgress=0;refresh=0;
+            ClearPractice();refresh=0;
             if(id==201&&++lessonStep<LessonCount)
             {
-                sounds.Play("press");
+                PlaceTrainer();sounds.Play("press");
                 return;
             }
             if(xr)
@@ -108,7 +109,7 @@ namespace Tempest
                 }
             }
             if(id==201)sounds.Play("success");
-            OpenPage(lessonBack);
+            OpenPage(lessonBack);PlaceTrainer();
         }
 
         void ShowControllerLessons()
@@ -117,12 +118,13 @@ namespace Tempest
             if(!ControllerLessonActive)return;
             Header("Ovladače    /    "+(lessonStep+1)+" z "+LessonCount);
             ChangeLabel(200,xr&&lessonStep<7?"Ukončit výcvik   B / Y":"Ukončit výcvik");
-            ChangeLabel(201,lessonStep==7?"Hotovo":xr?"Vynechat krok":"Další krok");
+            ChangeLabel(201,lessonStep==0&&DirectOnly?"Zkusit dotyk":lessonStep==7?"Hotovo":xr||TeachingGrip?"Vynechat krok":"Další krok");
             int move=career.LeftHand?1:0;
             int side=lessonStep==3||lessonStep==5?move:lessonStep==4||lessonStep==6?1-move:lessonHand;
-            int hot=lessonStep switch {0=>0,1 or 2=>1,3 or 4=>2,5 or 6=>3,_=>4};
+            int hot=lessonStep switch {0=>DirectOnly?-1:0,1 or 2=>1,3 or 4=>2,5 or 6=>3,_=>4};
             for(int i=0;i<2;i++)
             {
+                lessonFigures[i].gameObject.SetActive(!TeachingGrip);
                 bool live=!xr||hands[i].Active;
                 lessonSignals[i].text=(i==0?"Levá":"Pravá")+(live?"":" • bez signálu");
                 lessonSignals[i].color=Hue(!live?"FFAC8B":i==0?Aqua:Gold);
@@ -131,12 +133,17 @@ namespace Tempest
             for(int i=0;i<LessonCount;i++)lessonMarks[i].color=Hue(i<lessonStep?Mint:i==lessonStep?Gold:Steel);
             bool moving=lessonStep==1||lessonStep==2;
             lessonTrack.enabled=lessonMeter.enabled=moving;
+            float titleX=moving?212:0;
+            lessonTitle.rectTransform.anchoredPosition=new Vector2(titleX,128);
+            lessonAction.rectTransform.anchoredPosition=new Vector2(titleX,12);
+            lessonTrack.rectTransform.anchoredPosition=new Vector2(titleX,-120);
+            lessonMeter.rectTransform.anchoredPosition=new Vector2(titleX-196,-120);
             lessonMeter.rectTransform.sizeDelta=new Vector2(392*lessonProgress,17);
             string hand=side==0?"levou":"pravou";
             (string title,string action)=lessonStep switch {
-                0=>("Výběr","Ukazováčkem stiskni spoušť."),
-                1=>("Páka",lessonHand<0?"Stiskni a drž boční úchop.":"Drž úchop a táhni dolů."),
-                2=>("Ventil",lessonHand<0?"Stiskni a drž boční úchop.":"Otoč zápěstím doprava."),
+                0=>DirectOnly?("Dotyk","Ukazovákem stiskni tlačítko vpravo dole."):("Výběr","Ukazováčkem stiskni spoušť."),
+                1=>("Páka",lessonHand<0?xr?"Dotkni se madla a stiskni boční úchop.":"Chyť madlo myší a táhni dolů.":"Drž a táhni dolů."),
+                2=>("Ventil",lessonHand<0?xr?"Uchop žlutý okraj bočním tlačítkem.":"Chyť okraj myší a otoč doprava.":"Otáčej doprava."),
                 3=>(career.Smooth?"Chůze":"Teleport","Nakloň "+hand+" páčku dopředu."),
                 4=>("Otočení","Nakloň "+hand+" páčku do strany."),
                 5=>("Mapa stanice","Stiskni "+(side==0?"X":"A")+"."),
@@ -145,14 +152,18 @@ namespace Tempest
             lessonTitle.text=title;lessonAction.text=action;
         }
 
-        void ReadLessonController(Hand h,XRController d,bool left,Ray ray)
+        void ReadLessonController(Hand h,XRController d,bool left,Ray ray,float dt)
         {
             int side=left?0:1;
             float trigger=d.TryGetChildControl<AxisControl>("trigger")?.ReadValue()??0;
             float grip=d.TryGetChildControl<AxisControl>("grip")?.ReadValue()??0;
-            h.Glove?.Pose(grip,trigger,trial,"");
-            bool select=!h.Down&&trigger>.55f;
-            h.Down=trigger>.32f||grip>.32f;
+            if(h.WaitRelease&&grip<.29f&&trigger<.29f)h.WaitRelease=false;
+            h.ArmGrip(grip,dt,TeachingGrip&&lessonHand<0);
+            ReadSkin(h,grip,trigger,dt);
+            // Touch controllers report an analogue ramp. Do not mark the
+            // button as down halfway through a slow squeeze.
+            bool select=!h.WaitRelease&&!h.Down&&trigger>.56f;
+            h.Down=Mathf.Max(grip,trigger)>(h.Down?.29f:.56f);
             bool primary=FacePressed(d,"primaryButton"),secondary=FacePressed(d,"secondaryButton");
             bool tapped=!lessonFaceDown[side]&&(primary||secondary);
             lessonFaceDown[side]=primary||secondary;
@@ -164,40 +175,24 @@ namespace Tempest
                 TouchScreen(h,grip,trigger);
                 if(!ControllerLessonActive||lessonStep!=before)return;
             }
-            h.Button=FindButton(ray,out float distance);
+            float distance=.02f;
+            h.Button=DirectOnly?-1:FindButton(ray,out distance);
             if(h.Button<0&&new Plane(-hud.forward,hud.position).Raycast(ray,out float plane))distance=plane;
             distance=Mathf.Clamp(distance,.01f,2.2f);
             var rot=Quaternion.LookRotation(ray.direction);
             h.Line.SetPositionAndRotation(ray.GetPoint(distance*.5f),rot);
-            h.Line.localScale=new Vector3(.0017f,.0017f,distance);
+            h.Line.localScale=DirectOnly?Vector3.zero:new Vector3(.0017f,.0017f,distance);
             h.Tip.SetPositionAndRotation(ray.GetPoint(distance-.008f),rot);
-            h.Tip.localScale=Vector3.one;
+            h.Tip.localScale=DirectOnly?Vector3.zero:Vector3.one;
             if(tapped&&secondary||FacePressed(d,"menuButton")||select&&h.Button==200)
             {
                 h.Pulse(.26f);LessonButton(lessonStep==7&&secondary?201:200);return;
             }
             var stick=d.TryGetChildControl<Vector2Control>("thumbstick")?.ReadValue()??Vector2.zero;
             bool motion=left!=career.LeftHand;
-            if(lessonStep==1||lessonStep==2)
-            {
-                if(lessonHand>=0&&!hands[lessonHand].Active){lessonHand=-1;lessonProgress=0;}
-                if(lessonHand<0&&grip>.58f)
-                {
-                    lessonHand=side;lessonHeight=h.Palm.y;lessonWrist=h.Grip.rotation;h.Pulse(.12f);
-                }
-                if(lessonHand==side)
-                {
-                    if(grip<.32f){lessonHand=-1;lessonProgress=0;}
-                    else
-                    {
-                        Quaternion rel=Quaternion.Inverse(lessonWrist)*h.Grip.rotation;
-                        float turn=-Mathf.DeltaAngle(0,2*Mathf.Atan2(rel.z,rel.w)*Mathf.Rad2Deg);
-                        lessonProgress=Mathf.Clamp01(lessonStep==1?(lessonHeight-h.Palm.y)/.10f:turn/32);
-                    }
-                }
-            }
+            if(TeachingGrip)PracticeGrip(h,side,grip);
             bool done=lessonStep switch {
-                0=>select,1 or 2=>lessonHand==side&&lessonProgress>=1,
+                0=>select&&!DirectOnly,1 or 2=>lessonHand==side&&lessonProgress>=1,
                 3=>motion&&stick.y>.62f,4=>!motion&&Mathf.Abs(stick.x)>.62f,
                 5=>motion&&tapped&&primary,6=>!motion&&tapped&&primary,_=>false};
             if(done||select&&h.Button==201){h.Pulse(.34f);LessonButton(201);}

@@ -83,6 +83,7 @@ namespace Tempest
             person.party=group==1 && city<6;
         }
 
+        float raceSpeed;
         void RegionalMotion(float dt,float wind,float flood)
         {
             floodLevel=WeatherView.WaterHeight(flood);
@@ -100,8 +101,8 @@ namespace Tempest
                     water=Mathf.Max(.22f,floodLevel);
                     train.localPosition=V(4.62f+2.831f*Mathf.Sin(raceTime-.74f),water,6.81f);
                     sail.localPosition=V(-4.33f+2.525f*Mathf.Cos(raceTime*.92f),water,6.34f);
-                    train.localRotation=Quaternion.Euler(2*Mathf.Sin(time*1.6f),0,(2+wind*5)*Mathf.Sin(time*2.7f));
-                    sail.localRotation=Quaternion.Euler(2*Mathf.Cos(time*1.74f),0,(2+wind*6)*Mathf.Sin(time*1.86f));
+                    RideWater(train,0,2.831f*raceSpeed*Mathf.Cos(raceTime-.74f),dt);
+                    RideWater(sail,1,-2.323f*raceSpeed*Mathf.Sin(raceTime*.92f),dt);
                     break;
                 case 4:
                     train.localPosition=V(10.43f*Mathf.Sin(electricTime*.161f),3.51f,16);
