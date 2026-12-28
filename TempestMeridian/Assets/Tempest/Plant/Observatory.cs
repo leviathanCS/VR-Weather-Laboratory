@@ -20,9 +20,19 @@ namespace Tempest
         readonly int[] displayedDegrees=new int[6];
         static readonly Color NextLamp=Art.ColorOf("FFBB47"),OffInk=Art.ColorOf("82929E"),HoverInk=Art.ColorOf("FFFFFF"),
             GuideInk=Art.ColorOf("53FFDE"),SelectedInk=Art.ColorOf("FFC04B"),DefaultInk=Art.ColorOf("C2E8EF");
-        Transform reachBrackets,temperatureRail,distanceArrow,touchArrow;
+        Transform reachBrackets,temperatureRail,distanceArrow,touchArrow,forecastPanel;
+        readonly Transform[] captionMounts=new Transform[6];
         Transform[] landmarks;
         public bool CloseRadar {get;private set;}
+        public bool MapPrompt;
+        bool readingTablet;
+        float radarOffset;
+        public void TabletClearance(bool reading)
+        {
+            if(readingTablet==reading)return;
+            readingTablet=reading;
+            if(CloseRadar)SetRadarReach(true,radarOffset);
+        }
         Text forecast,shift,network;
         (int sector,int city,int highlight,bool aimed,bool guide,bool down) lastAim;
         float age,refresh;
@@ -70,20 +80,42 @@ namespace Tempest
             P(-.36f,0,-.394f),P(-.736f,0,.052f),P(-.594f,0,.481f),
             P(.028f,0,.32f),P(.674f,0,.123f),P(.374f,0,-.394f)};
         static readonly Vector3 CaptionOffset=P(0,.062f,-.187f);
-        static readonly Quaternion CaptionTilt=Quaternion.Euler(63,0,0);
-        static readonly Vector3 CaptionFace=CaptionOffset-CaptionTilt*Z*.019f;
+        readonly Vector3[] captionFaces=new Vector3[6];
+        void FitCaption(int site)
+        {
+            // Aim each row at the operator instead of projecting lower
+            // labels almost edge-on when the panel stands upright.
+            float pitch=CloseRadar?Mathf.Lerp(111,77,Mathf.InverseLerp(-.394f,.481f,Pins[site].z)):63;
+            var tilt=Quaternion.Euler(pitch,0,0);
+            captionMounts[site].localRotation=tilt;
+            captionFaces[site]=CaptionOffset-tilt*Z*.019f;
+        }
 
         // Reconfigure under the existing blink fade. Never animate a surface
         // under a player's hand or change the scale of their tracking space.
         public void SetRadarReach(bool close,float offset=0)
         {
-            CloseRadar=close;
-            table.localPosition=close?P(0,1.336f+offset,-.659f):Base(RadarTarget);
-            table.localScale=close?Vector3.one*.5f:Vector3.one;
-            table.localRotation=Quaternion.Euler(close?-54:-24,0,0);
+            CloseRadar=close;refresh=0;
+            radarOffset=Mathf.Clamp(offset,-.60f,.25f);
+            offset=radarOffset;
+            // Keep the touch layout and the selected destination. The arms
+            // slide back together to free the tablet's entire working volume.
+            float park=readingTablet?.472f:0;
+            table.localPosition=close?P(0,1.39f+offset,-.775f+park):Base(RadarTarget);
+            table.localScale=close?Vector3.one*.416f:Vector3.one;
+            table.localRotation=Quaternion.Euler(close?-68:-24,0,0);
             reachBrackets.gameObject.SetActive(close);
-            reachBrackets.localPosition=Y*offset;
-            temperatureRail.localPosition=close?Y*(.196f+offset):Vector3.zero;
+            // The telescoping base stays bolted to the desk, even with
+            // the maximum height correction. Its reach ends at the rear plate.
+            reachBrackets.localPosition=Y*offset+Z*park;
+            temperatureRail.localPosition=close?Y*(.534f+offset):Vector3.zero;
+            if(forecastPanel)
+            {
+                forecastPanel.localPosition=close?P(0,1.71f+offset,-.655f+park):P(0,1.638f,.26f);
+                forecastPanel.localScale=Vector3.one*(close?.418f:1f);
+                forecastPanel.localRotation=close?Quaternion.Euler(-10,0,0):Quaternion.identity;
+                for(int i=0;i<captionMounts.Length;i++)FitCaption(i);
+            }
             distanceArrow.gameObject.SetActive(!close);
             touchArrow.gameObject.SetActive(close);
         }
@@ -103,18 +135,20 @@ namespace Tempest
             return offset/total;
         }
         public Vector3 SitePoint(int site)=>table.TransformPoint(Pins[site]+Y*.055f);
-        public Vector3 LabelPoint(int site)=>table.TransformPoint(Pins[site]+CaptionFace);
+        public Vector3 LabelPoint(int site)=>table.TransformPoint(Pins[site]+captionFaces[site]);
         public Vector3 BoardPoint(int site)=>sites[site].transform.position;
         public Vector3 SurfaceNormal=>table.up;
-        static int OnRelief(Vector3 p)
+        int OnRelief(Vector3 p,bool fingertip=false)
         {
             float best=1;
             int result=-1;
             for(int i=0;i<Pins.Length;i++)
             {
                 Vector3 v=p-Pins[i];
-                float circle=(v.x*v.x+v.z*v.z)/(.19f*.19f);
-                float caption=Mathf.Max(Mathf.Abs(v.x)/.237f,Mathf.Abs(v.z-CaptionFace.z)/.074f);
+                float radius=fingertip?.225f:.19f;
+                float circle=(v.x*v.x+v.z*v.z)/(radius*radius);
+                float caption=Mathf.Max(Mathf.Abs(v.x)/(fingertip?.267f:.237f),
+                    Mathf.Abs(v.z-captionFaces[i].z)/(fingertip?.106f:.074f));
                 float score=Mathf.Min(circle,caption);
                 if(score<best){best=score;result=i;}
             }
@@ -124,7 +158,27 @@ namespace Tempest
         {
             Vector3 p=table.InverseTransformPoint(finger);
             height=p.y;
-            return height>=(CloseRadar?-.085f:-.045f) && height<=(CloseRadar?.24f:.19f)?OnRelief(p):-1;
+            return height>=(CloseRadar?-.085f:-.045f) && height<=(CloseRadar?.24f:.19f)?OnRelief(p,true):-1;
+        }
+        // A short, bounded correction to the centre of the physical target.
+        // Never pull an index from one sector to another across the gap.
+        public Vector3 RadarAssist(Vector3 tip,int site,out float clearance)
+        {
+            Vector3 local=table.InverseTransformPoint(tip)-Pins[site];
+            bool tag=Mathf.Abs(local.z-captionFaces[site].z)<.106f;
+            Vector3 offset=tag?local-captionFaces[site]:local-Y*.022f;
+            clearance=offset.y*table.lossyScale.y;
+            offset.y=0;
+            if(tag)
+            {
+                offset.x-=Mathf.Clamp(offset.x,-.195f,.195f);
+                offset.z-=Mathf.Clamp(offset.z,-.028f,.028f);
+            }
+            else offset-=Vector3.ClampMagnitude(offset,.135f);
+            Vector3 lateral=Vector3.ClampMagnitude(table.TransformVector(offset),.024f);
+            float strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.075f,.025f,clearance));
+            float depth=Mathf.Min(.015f,Mathf.Max(0,clearance));
+            return -(lateral+table.up*depth)*strength;
         }
         public int HitSector(Ray ray,Vector3 hand,bool tracked,out float distance)
         {
@@ -192,8 +246,10 @@ namespace Tempest
             var arms=f.Part("Articulated radar supports",Vector3.zero);reachBrackets=arms.Root;
             foreach(float x in new[]{-.305f,.305f})
             {
-                arms.Rod(P(x,.69f,-.22f),P(x,1.116f,-.22f),.048f,Metal,false,12);
-                arms.Rod(P(x,1.116f,-.22f),P(x,1.297f,-.608f),.043f,Slate,false,12);
+                f.Box(P(x,.481f,.02f),P(.126f,.57f,.592f),Slate);
+                f.Rod(P(x,.415f,-.22f),P(x,.809f,-.22f),.051f,Slate,false,12);
+                arms.Rod(P(x,.602f,-.22f),P(x,1.116f,-.22f),.048f,Metal,false,12);
+                arms.Rod(P(x,1.116f,-.22f),P(x,1.328f,-.707f),.043f,Slate,false,12);
                 arms.Rod(P(x-.065f,1.116f,-.22f),P(x+.065f,1.116f,-.22f),.062f,Copper,false,12);
             }
             var relief=f.Part("Catchments",Vector3.zero,SurfaceId.Radar);table=relief.Root;
@@ -223,9 +279,12 @@ namespace Tempest
             {
                 var place=Pins[i];
                 var frame=relief.Part("Sector "+i,place,SurfaceId.Radar+i);
-                frame.Box(CaptionOffset,P(.464f,.101f,.031f),Ink,false,CaptionTilt);
-                frame.Box(CaptionOffset+CaptionTilt*P(0,-.047f,-.016f),P(.425f,.005f,.005f),0x33899D,true,CaptionTilt);
-                tags[i]=frame.Label("",CaptionFace,.065f,White,CaptionTilt);
+                var caption=frame.Part("Nameplate",CaptionOffset);
+                captionMounts[i]=caption.Root;
+                FitCaption(i);
+                caption.Box(Vector3.zero,P(.464f,.101f,.031f),Ink);
+                caption.Box(P(0,-.047f,-.016f),P(.425f,.005f,.005f),0x33899D,true);
+                tags[i]=caption.Label("",-Z*.019f,.072f,White);
                 // A shallow solid base makes the empty space between slender
                 // landmarks (for example the turbines) a real touch target too.
                 frame.Rod(Y*.001f,Y*.0155f,.154f,Slate,false,28);
@@ -267,8 +326,10 @@ namespace Tempest
             // compass needle to the rim instead of floating above the target.
             var arrow=live.Part("Course",Y*.021f);course=arrow.Root;
             Pointer(arrow,Z*.261f,Z,-X,.68f,Yellow);
-            rail.Box(P(0,1.638f,.26f),P(2.015f,.175f,.1f),Slate);
-            forecast=rail.Label("",P(0,1.64f,.199f),.068f,Teal);
+            var panel=f.Part("Radar destination",P(0,1.638f,.26f));forecastPanel=panel.Root;
+            panel.Box(Vector3.zero,P(2.015f,.175f,.1f),Slate);
+            panel.Box(-Z*.052f,P(1.98f,.152f,.01f),Ink);
+            forecast=panel.Label("",-Z*.061f,.069f,Teal);
         }
         void Rack(Forge f)
         {
@@ -344,8 +405,6 @@ namespace Tempest
                 var part=hardware.Part("Braided HT lead",Vector3.zero,SurfaceId.Cable);
                 part.Rod(Vector3.zero,Z,.013f,0xDE722C,false,9);wire[i]=part.Root;
             }
-            f.Rod(P(1.245f,0,-.08f),P(1.245f,1.09f,-.08f),.047f,Metal);
-            f.Box(P(1.274f,1.01f,-.119f),P(.098f,.061f,.081f),Slate);
             hardware.Box(P(.694f,1.593f,-.136f),P(.103f,.137f,.022f),Slate);
             hardware.Box(P(.694f,1.593f,-.15f),P(.093f,.122f,.012f),0x07121A);
             network=hardware.Label("",P(.694f,1.59f,-.16f),.023f,Yellow);
@@ -425,6 +484,10 @@ namespace Tempest
                 sim.Applied?Forecast.Dominant(sim.ActiveMask):"";
             string target=(t.Guided||t.RadarLesson)&&!aimed?"Cíl   "+(t.GoalSite+1)+" / "+t.Site(t.GoalSite):
                 aimed?"Zaměřeno   "+(a.Target+1)+" / "+t.Site(a.Target):Forecast.Cities[sim.Level];
+            if(CloseRadar&&t.RadarLesson)target="Klepni na "+(t.GoalSite+1)+" / "+t.Site(t.GoalSite);
+            if(CloseRadar&&MapPrompt&&!t.Down){target="B / Y   Otevři mapu misí";status="";}
+            else if(CloseRadar&&aimed&&t.Guided&&!sim.Applied&&t.Next>=0&&Zone[t.Next]!=5)
+                status=(t.Book.LeftHand?"X":"A")+"   Další krok";
             forecast.text=t.Down?"ZÁLOŽNÍ NAPÁJENÍ":target+(status.Length==0?"":"     /     "+status);
             for(int i=0;i<6;i++)
             {

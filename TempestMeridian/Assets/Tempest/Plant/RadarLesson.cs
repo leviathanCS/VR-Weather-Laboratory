@@ -57,7 +57,7 @@ namespace Tempest
             waitingForMap=false;
             trial.StartRadarPractice();
             boardDue=refresh=0;
-            if(spot!=5)Travel(5);
+            if(spot!=5||xr)Travel(5);
         }
         void SkipRadarLesson()
         {
@@ -76,7 +76,7 @@ namespace Tempest
                 return;
             }
             action.text=!xr?"Klikni na místo nebo jeho název":
-                instruments.CloseRadar?"Dotkni se místa nebo jeho názvu":
+                instruments.CloseRadar?"Klepni nebo stiskni spoušť u cíle":
                 (DirectOnly?"":"Spoušť vybere. ")+(career.LeftHand?"X":"A")+" přiblíží na dotyk.";
         }
     }

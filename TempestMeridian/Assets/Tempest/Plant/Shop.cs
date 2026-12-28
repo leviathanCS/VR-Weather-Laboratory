@@ -377,7 +377,7 @@ namespace Tempest
             if(!InStore || transition>0)return false;
             if(shopHand!=null)
             {
-                if(shop>=0&&shopHand.Near&&h.AcceptContact&&h.Reaches(SurfaceId.Stock+shop,.007f))
+                if(shop>=0&&shopHand.Near&&h.AcceptContact&&h.CanGrip(SurfaceId.Stock+shop))
                 {
                     TakeSample(h,shop,ray,true);return true;
                 }
@@ -400,7 +400,7 @@ namespace Tempest
                 for(int i=0;i<samples.Length;i++)
                 {
                     float d=h.Skin.Gap(SurfaceId.Stock+i);
-                    if(d<closest&&h.Reaches(SurfaceId.Stock+i,.007f)){nearPart=i;closest=d;}
+                    if(d<closest&&h.CanGrip(SurfaceId.Stock+i)){nearPart=i;closest=d;}
                 }
                 if(nearPart>=0)id=nearPart==shop?DisplayId:nearPart;
                 else if(id<ReturnId)id=-1;

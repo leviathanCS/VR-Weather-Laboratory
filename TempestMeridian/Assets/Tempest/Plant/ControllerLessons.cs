@@ -118,10 +118,10 @@ namespace Tempest
             if(!ControllerLessonActive)return;
             Header("Ovladače    /    "+(lessonStep+1)+" z "+LessonCount);
             ChangeLabel(200,xr&&lessonStep<7?"Ukončit výcvik   B / Y":"Ukončit výcvik");
-            ChangeLabel(201,lessonStep==0&&DirectOnly?"Zkusit dotyk":lessonStep==7?"Hotovo":xr||TeachingGrip?"Vynechat krok":"Další krok");
+            ChangeLabel(201,lessonStep==0?"Vybrat":lessonStep==7?"Hotovo":xr||TeachingGrip?"Vynechat krok":"Další krok");
             int move=career.LeftHand?1:0;
             int side=lessonStep==3||lessonStep==5?move:lessonStep==4||lessonStep==6?1-move:lessonHand;
-            int hot=lessonStep switch {0=>DirectOnly?-1:0,1 or 2=>1,3 or 4=>2,5 or 6=>3,_=>4};
+            int hot=lessonStep switch {0=>0,1 or 2=>1,3 or 4=>2,5 or 6=>3,_=>4};
             for(int i=0;i<2;i++)
             {
                 lessonFigures[i].gameObject.SetActive(!TeachingGrip);
@@ -141,14 +141,14 @@ namespace Tempest
             lessonMeter.rectTransform.sizeDelta=new Vector2(392*lessonProgress,17);
             string hand=side==0?"levou":"pravou";
             (string title,string action)=lessonStep switch {
-                0=>DirectOnly?("Dotyk","Ukazovákem stiskni tlačítko vpravo dole."):("Výběr","Ukazováčkem stiskni spoušť."),
+                0=>("Tablet","Namiř na Vybrat a stiskni spoušť."),
                 1=>("Páka",lessonHand<0?xr?"Dotkni se madla a stiskni boční úchop.":"Chyť madlo myší a táhni dolů.":"Drž a táhni dolů."),
                 2=>("Ventil",lessonHand<0?xr?"Uchop žlutý okraj bočním tlačítkem.":"Chyť okraj myší a otoč doprava.":"Otáčej doprava."),
                 3=>(career.Smooth?"Chůze":"Teleport","Nakloň "+hand+" páčku dopředu."),
                 4=>("Otočení","Nakloň "+hand+" páčku do strany."),
                 5=>("Mapa stanice","Stiskni "+(side==0?"X":"A")+"."),
                 6=>("Ke stroji","Stiskni "+(side==0?"X":"A")+"."),
-                _=>("Tablet","Stiskni B nebo Y.")};
+                _=>("Tablet","B nebo Y. Další krok je na hodinkách.")};
             lessonTitle.text=title;lessonAction.text=action;
         }
 
@@ -175,15 +175,8 @@ namespace Tempest
                 TouchScreen(h,grip,trigger);
                 if(!ControllerLessonActive||lessonStep!=before)return;
             }
-            float distance=.02f;
-            h.Button=DirectOnly?-1:FindButton(ray,out distance);
-            if(h.Button<0&&new Plane(-hud.forward,hud.position).Raycast(ray,out float plane))distance=plane;
-            distance=Mathf.Clamp(distance,.01f,2.2f);
-            var rot=Quaternion.LookRotation(ray.direction);
-            h.Line.SetPositionAndRotation(ray.GetPoint(distance*.5f),rot);
-            h.Line.localScale=DirectOnly?Vector3.zero:new Vector3(.0017f,.0017f,distance);
-            h.Tip.SetPositionAndRotation(ray.GetPoint(distance-.008f),rot);
-            h.Tip.localScale=DirectOnly?Vector3.zero:Vector3.one;
+            if(lessonHand<0&&!h.Contact&&(!TeachingGrip||grip<.2f))AimTablet(h,ray);
+            else {h.Button=-1;h.Line.localScale=h.Tip.localScale=Vector3.zero;}
             if(tapped&&secondary||FacePressed(d,"menuButton")||select&&h.Button==200)
             {
                 h.Pulse(.26f);LessonButton(lessonStep==7&&secondary?201:200);return;
@@ -192,7 +185,7 @@ namespace Tempest
             bool motion=left!=career.LeftHand;
             if(TeachingGrip)PracticeGrip(h,side,grip);
             bool done=lessonStep switch {
-                0=>select&&!DirectOnly,1 or 2=>lessonHand==side&&lessonProgress>=1,
+                1 or 2=>lessonHand==side&&lessonProgress>=1,
                 3=>motion&&stick.y>.62f,4=>!motion&&Mathf.Abs(stick.x)>.62f,
                 5=>motion&&tapped&&primary,6=>!motion&&tapped&&primary,_=>false};
             if(done||select&&h.Button==201){h.Pulse(.34f);LessonButton(201);}

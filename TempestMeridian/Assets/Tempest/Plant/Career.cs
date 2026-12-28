@@ -12,7 +12,10 @@ namespace Tempest
         public float Reach;
         public bool Smooth=true;
         public int InputRevision;
+        public const int MinHeightStep=-6,MaxHeightStep=2;
+        public const float HeightStep=.08f;
         public int HeightOffset;
+        public float HeightAdjustment=>HeightOffset*HeightStep;
         // Zero also selects strong feedback for saves predating this setting.
         public int Vibration,MusicLevel;
         public int Rank=>Mathf.Clamp(1+Unlocked/10,1,5);
@@ -64,7 +67,7 @@ namespace Tempest
             }
             else if(c.Mounted)c.Stowed=true;
             c.Unlocked=c.StarsCount;
-            c.HeightOffset=Mathf.Clamp(c.HeightOffset,-2,2);
+            c.HeightOffset=Mathf.Clamp(c.HeightOffset,MinHeightStep,MaxHeightStep);
             if(c.MusicLevel<0||c.MusicLevel>2)c.MusicLevel=0;
             if(!(c.Reach>=.30f && c.Reach<=.72f))c.Reach=0;
             if(c.Vibration<0||c.Vibration>2)c.Vibration=0;

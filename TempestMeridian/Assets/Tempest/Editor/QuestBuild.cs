@@ -77,7 +77,7 @@ namespace Tempest.Editor
             if(!peripheral.enabled||peripheral.UseEyeTracking||!peripheral.DynamicFoveationEnabled)
                 throw new BuildFailedException("Unexpected XR rendering configuration.");
             config.latencyOptimization=OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
-            PlayerSettings.Android.bundleVersionCode=21;
+            PlayerSettings.Android.bundleVersionCode=22;
             var quest=config.GetFeature<MetaQuestFeature>();
             quest.enabled=true;
             quest.ForceRemoveInternetPermission=true;

@@ -9,8 +9,8 @@ namespace Tempest
         public const float HumiditySweep=300;
         public const int Hose=0, Gate=1, Pump=2, Heat=3, Moisture=4, Mist=5, Blower=6, Release=7, Charge=8, Socket=9;
         public const int Collar=10,Door=11,Cartridge=12,Lead=13,Ignition=14,Cut=15,Cell=16,Cool=17,Lamp=18,Spare=19,
-            RadarTarget=20,Cover=21,Safety=22,StopBar=23,Jumper=24,Crate=25,Unit=26,Wire=27,Pad=28,Market=29;
-        public static readonly int[] Zone={0,0,0,1,1,1,1,2,2,0,0,4,4,4,4,4,4,4,4,4,5,2,2,2,2,6,6,6,2,6};
+            RadarTarget=20,Cover=21,Safety=22,StopBar=23,Jumper=24,Crate=25,Unit=26,Wire=27,Market=29;
+        public static readonly int[] Zone={0,0,0,1,1,1,1,2,2,0,0,4,4,4,4,4,4,4,4,4,5,2,2,2,2,6,6,6,-1,6};
         public static bool Back(int zone)=>zone>=4;
         public static Vector3 Face(int zone)=>Back(zone)?Vector3.back:Vector3.forward;
         public static readonly float[] Centre={-7,7,0,0,-7,0,7};

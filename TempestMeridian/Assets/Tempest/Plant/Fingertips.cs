@@ -12,6 +12,32 @@ namespace Tempest
             public void ClearFinger(){FingerKey=-1;Push=0;}
         }
 
+        // Bias the rendered fingertip before the solid-hand solver. Stroke,
+        // grip travel and contact intent always come from the tracked hand.
+        Vector3 FingerAssist(Hand h,float grab,float index)
+        {
+            h.RadarSite=-1;
+            if(paused||plotting||transition>0||h.WaitRelease||h.Held>=0||grab>.43f||shopHand!=null)
+                return Vector3.zero;
+            if(spot==5&&!Calibrating&&!trial.Over&&trial.Allowed(RadarTarget))
+            {
+                h.RadarSite=instruments.FingerSite(h.RawIndex,out float height);
+                h.RadarAdvance=height<h.RadarHeight-.0006f;
+                h.RadarHeight=height;
+                if(h.RadarSite>=0)
+                    return instruments.RadarAssist(h.RawIndex,h.RadarSite,out h.RadarClearance);
+            }
+            if(spot!=2||index>.27f||!trial.Allowed(Safety)||!instruments.SafetyClear)return Vector3.zero;
+            Vector3 delta=h.RawIndex-(trial.Point(Safety)-Face(spot)*.008f);
+            float depth=delta.z;
+            delta.z=0;
+            float radius=delta.magnitude;
+            if(radius<.048f||radius>.115f||depth>.065f)return Vector3.zero;
+            float weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.093f,-.017f,depth))*
+                Mathf.SmoothStep(0,1,Mathf.InverseLerp(.115f,.096f,radius));
+            return -delta*(Mathf.Min(.034f,radius-.048f)*weight/radius);
+        }
+
         float StrokeFor(int key)
         {
             if(!xr||paused)return 0;
@@ -29,13 +55,14 @@ namespace Tempest
             if(!xr||paused||plotting||transition>0||h.Held>=0||h.Down||shopHand!=null||
                 trigger>.27f||grip>.43f||h.Glove==null)
             {h.ClearFinger();return false;}
-            Vector3 finger=h.RawIndex;
+            Vector3 finger=h.RawIndex+h.Assist;
             int id=-1;
             Vector3 point=Vector3.zero;
             Vector3 axis=Face(spot);
             float travel=.015f;
             if(spot==2&&trial.Allowed(Safety)&&instruments.SafetyClear)
             {
+                travel=.012f;
                 point=trial.Point(Safety)-axis*.008f;
                 Vector3 v=finger-point;
                 if(v.x*v.x+v.y*v.y<.078f*.078f)id=Safety;
@@ -66,7 +93,7 @@ namespace Tempest
             if(id!=h.FingerKey)
             {
                 h.ClearFinger();
-                if(d>-.026f)return false;
+                if(d>(id==Safety?-.016f:-.026f))return false;
                 h.FingerKey=id;
             }
             if(d<-.003f){h.Push=0;return false;}

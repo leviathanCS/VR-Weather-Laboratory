@@ -80,7 +80,7 @@ namespace Tempest
         void PracticeGrip(Hand h,int side,float grip)
         {
             if(lessonHand>=0&&!hands[lessonHand].Active)ClearPractice();
-            if(lessonHand<0&&h.AcceptContact&&h.Reaches(PracticeId,.007f))
+            if(lessonHand<0&&h.AcceptContact&&h.CanGrip(PracticeId))
             {
                 lessonStart=h.Palm;lessonWrist=h.RawRotation;
                 lessonHand=side;h.GripWindow=0;h.Pulse(.26f,.032f);

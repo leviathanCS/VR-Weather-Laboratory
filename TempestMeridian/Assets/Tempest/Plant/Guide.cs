@@ -136,8 +136,44 @@ namespace Tempest
                 var dot=guideParts.Part("Flow",Vector3.zero,SurfaceId.None);tracks[i]=dot.Root;
                 dot.Ball(Vector3.zero,Vector3.one*.026f,0x84FAFF,true);
             }
-            MakeArc();BuildTrainer();BuildShell();BuildTrainingControls();BuildMonitor();MakeGlobe();BuildShop();
+            MakeHintCase();MakeArc();BuildTrainer();BuildShell();BuildTrainingControls();BuildMonitor();MakeGlobe();BuildShop();
             guideParts.Finish();
+        }
+        // One instruction strip at a physical station, in its local frame.
+        // Never use head yaw or distance to chase the player's line of sight.
+        int hintBay=-1;
+        Transform hintCase;
+        void MakeHintCase()
+        {
+            var f=guideParts.Part("Instruction strip",Vector3.zero);
+            hintCase=f.Root;
+            f.Box(new Vector3(0,0,.033f),new Vector3(1.026f,.189f,.06f),0x324D5B);
+            f.Box(new Vector3(0,0,.006f),new Vector3(1.004f,.17f,.015f),0x081824);
+            for(int s=-1;s<=1;s+=2)
+            {
+                f.Box(new Vector3(s*.389f,-.094f,.115f),new Vector3(.04f,.148f,.061f),0x314B5C);
+                f.Box(new Vector3(s*.389f,0,.085f),new Vector3(.04f,.039f,.105f),0x829BA0);
+                f.Box(new Vector3(s*.487f,0,-.003f),new Vector3(.005f,.106f,.004f),0x60D6D1,true);
+            }
+            hintCase.gameObject.SetActive(false);
+        }
+        void AnchorHint()
+        {
+            hintBay=spot;
+            const float size=.00145f;
+            Vector3 position=Origin(spot)+Rotate(spot,spot switch {
+                0=>new Vector3(0,2.355f,-.295f),
+                1=>new Vector3(0,2.365f,-.272f),
+                2=>new Vector3(-1.045f,2.344f,.252f),
+                4=>new Vector3(0,2.35f,-.313f),
+                5=>new Vector3(0,2.748f,.117f),
+                6=>new Vector3(0,2.421f,-.644f),
+                _=>Vector3.zero
+            });
+            Quaternion q=BayRotation(spot)*Quaternion.Euler(-9,spot==2?-25:0,0);
+            hintCase.SetPositionAndRotation(position,q);
+            hud.SetPositionAndRotation(position-q*new Vector3(0,419*size,.006f),q);
+            hud.localScale=Vector3.one*size;
         }
         void FitGuide()
         {
@@ -153,15 +189,14 @@ namespace Tempest
             else
             {
                 hud.SetParent(transform,false);
-                Quaternion q=Quaternion.Euler(0,Eye.transform.eulerAngles.y,0);
-                float reach=career.FixedReach||career.Reach<=0?.49f:Mathf.Clamp(career.Reach,.39f,.53f);
-                float dist=paused?(DirectOnly?reach:.55f):closeUp?.47f:1.04f;
-                // Keep the VR prompt above both rows of the raised radar display.
-                float dy=paused?-.078f:spot==5&&instruments.CloseRadar?dist*.20f:0;
-                Vector3 offset=q*new Vector3(0,dy,dist);
-                if(paused&&!ControllerLessonActive)q=Quaternion.LookRotation(offset,Vector3.up);
-                hud.SetPositionAndRotation(Eye.transform.position+offset,q);
-                hud.localScale=Vector3.one*(paused?(ControllerLessonActive?.00084f:.00089f):.00113f)*dist;
+                if(!paused){AnchorHint();return;}
+                Quaternion facing=Quaternion.Euler(0,Eye.transform.eulerAngles.y,0);
+                float desired=career.FixedReach||career.Reach<=0?.49f:Mathf.Clamp(career.Reach,.405f,.53f);
+                float dist=TabletDepth(facing,desired);
+                Vector3 offset=facing*new Vector3(0,-.078f,dist);
+                var rotation=ControllerLessonActive?facing:Quaternion.LookRotation(offset,Vector3.up);
+                hud.SetPositionAndRotation(Eye.transform.position+offset,rotation);
+                hud.localScale=Vector3.one*(ControllerLessonActive?.00084f:.00089f)*dist;
             }
             if(ReadingReceipt)tabletSeat=hud.position;
         }
@@ -174,10 +209,10 @@ namespace Tempest
             var p=(Vector2)hud.InverseTransformPoint(ray.GetPoint(dist));
             if(paused&&!ControllerLessonActive&&Mathf.Abs(Mathf.Abs(p.x)-568)<39&&Mathf.Abs(p.y-181)<57)
             {d=dist;return p.x<0?17:5;}
-            // Accept a near miss of about 2 mm in a tablet gutter. Never let a
+            // Accept a near miss of about 4 mm in a tablet gutter. Never let a
             // neighbour's expanded bounds steal a hit on the actual key.
             int nearest=-1;
-            float best=xr&&paused?25f:0;
+            float best=xr&&paused?81f:0;
             foreach(var k in keys)
             {
                 if(!Visible(k))continue;
@@ -189,7 +224,7 @@ namespace Tempest
                 if(gap<best){best=gap;nearest=k.id;}
             }
             if(nearest>=0){d=dist;return nearest;}
-            if(GuideSteps && cueBack.enabled && !Calibrating && !paused && Mathf.Abs(p.x)<327 && Mathf.Abs(p.y-419)<55 && trial.Next>=0 && Zone[trial.Next]!=spot){d=dist;return 10;}
+            if(!xr && GuideSteps && cueBack.enabled && !Calibrating && !paused && Mathf.Abs(p.x)<327 && Mathf.Abs(p.y-419)<55 && trial.Next>=0 && Zone[trial.Next]!=spot){d=dist;return 10;}
             return -1;
         }
         void Choose(int id)
@@ -208,7 +243,7 @@ namespace Tempest
             else if(id==11){if(!InProgress)Intro();}
             else if(id==12 && trial.RepairLesson)FinishRepairLesson(true);
             else if(id==12 && trial.RadarLesson)SkipRadarLesson();
-            else if(id==12 && training!=0)FinishIntro(true);
+            else if(id==12 && training!=0){if(paused)OpenPage(-1);FinishIntro(true);}
             else if(id==10)Travel(Recommended());
             else Command(id);
         }
@@ -224,8 +259,17 @@ namespace Tempest
             Vector3 face=id==Market?(OnCounter&&shop==trial.Needed?ShopPoint(2):ShopSite(trial.Needed)):
                 trial.Point(id)-Face(spot)*Depth(id);
             if((which==1||which==3)&&Portable(id))face=Origin(spot)+Rotate(spot,Target(id)-Vector3.forward*.07f);
-            Vector3 line=Eye.transform.position-face;
-            t.position=face+line.normalized*Mathf.Min(.087f,line.magnitude*.19f);
+            if(xr)
+            {
+                t.position=face-Face(spot)*.031f;
+                t.rotation=BayRotation(spot);
+                pulse=which==3?.91f:1;
+            }
+            else
+            {
+                Vector3 line=Eye.transform.position-face;
+                t.position=face+line.normalized*Mathf.Min(.087f,line.magnitude*.19f);
+            }
             if(which==3)t.rotation=Quaternion.LookRotation(Face(spot));
             t.localScale=Vector3.one*radius*pulse;
         }
@@ -236,6 +280,10 @@ namespace Tempest
         void Guide()
         {
             if(!xr && Mathf.Abs(Eye.aspect-oldAspect)>.002f)FitGuide();
+            if(xr&&!paused&&hintBay!=spot){AnchorHint();refresh=0;}
+            bool mounted=xr&&!paused&&spot!=3&&spot!=2&&!(spot==5&&instruments.CloseRadar)&&
+                (!InStore||shop>=0||trial.Needed>=0);
+            if(hintCase.gameObject.activeSelf!=mounted)hintCase.gameObject.SetActive(mounted);
             int focus=trial.Next;
             int hot=-1,held=-1;
             foreach(var h in hands)
@@ -260,7 +308,7 @@ namespace Tempest
             Mark(2,training>0 || hot==focus && GuideSteps || held>=0 || atScale?-1:hot,1);
             for(int i=0;i<tracks.Length;i++)
             {
-                var marker=tracks[i];bool show=held==Hose && spot==0 && !paused && trial.Nozzle!=Port;
+                var marker=tracks[i];bool show=!xr && held==Hose && spot==0 && !paused && trial.Nozzle!=Port;
                 if(marker.gameObject.activeSelf!=show)marker.gameObject.SetActive(show);
                 if(!show)continue;
                 float k=Mathf.Repeat(i/9f+now*.36f,1);
@@ -275,7 +323,9 @@ namespace Tempest
                 int n=trial.Sensor(i);
                 if(n!=lastRead[i]){lastRead[i]=n;readings[i].text=i==0?Forecast.Degrees(n)+" °C":n+" %";}
             }
-            if(menu.gameObject.activeSelf!=paused){menu.gameObject.SetActive(paused);normal.gameObject.SetActive(!paused);}
+            if(menu.gameObject.activeSelf!=paused)menu.gameObject.SetActive(paused);
+            bool showGuide=!paused&&(!xr||mounted);
+            if(normal.gameObject.activeSelf!=showGuide)normal.gameObject.SetActive(showGuide);
             foreach(var k in keys)
             {
                 bool vis=Visible(k);
@@ -317,33 +367,18 @@ namespace Tempest
             }
             else phase.color=Hue(Aqua);
             action.color=Hue(needTravel?Gold:White);
-            bool holdingValue=held>=Heat && held<=Blower || held==Charge;
-            var wrist=hands[career.LeftHand?1:0];
-            bool glance=xr && wrist.Active && wrist.Glove?.Reading==true;
-            bool prompt=InStore||training>0||PreparingDrill||trial.ShowRepair||trial.RadarLesson||waitingForMap||now<messageUntil||held>=0||!xr||
-                guided&&(focus>=0 || trial.First) || trial.Guided&&trial.AwaitingStop || trial.NeedsTrim ||
-                Hints&&(hot>=0||hands[0].Sector>=0||hands[1].Sector>=0);
-            // Give the wrist readout priority while it is actually being read.
-            // Critical warnings, calibration and deliberate actions always win.
-            bool critical=training>0||PreparingDrill||trial.ShowRepair||trial.RadarLesson||waitingForMap||
-                now<messageUntil||focus==StopBar||trial.NeedsTrim||trial.Over;
-            if(xr&&!critical&&!InStore)
-            {
-                if(glance && (held<0 || holdingValue && !trial.Assisted))prompt=false;
-                if(!guided && held<0 && hot<0 && spot==5)prompt=false;
-                if(held<0&&focus<0&&trial.Sim.Applied)prompt=false;
-            }
+            bool prompt=!xr||InStore||training>0||PreparingDrill||trial.ShowRepair||trial.RadarLesson||
+                waitingForMap||now<messageUntil||held>=0||focus==StopBar||trial.NeedsTrim||
+                trial.Guided&&trial.AwaitingStop||guided&&focus>=0||Hints&&trial.Guided&&!trial.Over;
+            // Keep the text stable when an idle hand passes another machine.
+            // Live values belong on the dials and wrist display.
+            if(xr)hot=-1;
             action.enabled=cueBack.enabled=prompt;
             phase.enabled=prompt&&(!xr||training>0||PreparingDrill||trial.ShowRepair||trial.RadarLesson||waitingForMap);
-            if(xr)
-            {
-                float height=phase.enabled?110:68;
-                if(cueBack.rectTransform.sizeDelta.y!=height)
-                {
-                    cueBack.rectTransform.sizeDelta=new Vector2(654,height);
-                    action.rectTransform.anchoredPosition=new Vector2(0,phase.enabled?408:419);
-                }
-            }
+            int maxSize=xr?42:34;
+            if(action.resizeTextMaxSize!=maxSize){action.fontSize=maxSize;action.resizeTextMaxSize=maxSize;}
+            var centre=new Vector2(0,xr&&!phase.enabled?419:408);
+            if(action.rectTransform.anchoredPosition!=centre)action.rectTransform.anchoredPosition=centre;
             if(litres.enabled)litres.text=Mathf.CeilToInt(trial.Sim.Water)+" l";
             bool showProgress=prompt&&(training>0||!xr&&trial.Guided&&trial.Progress>0);
             for(int i=0;i<marks.Length;i++)
@@ -363,7 +398,7 @@ namespace Tempest
             if(trial.RadarLesson && focus==RadarTarget && held<0){RadarPrompt();return;}
             if(waitingForMap && !InStore && held<0 && trial.Free && trial.Next<0)
             {
-                phase.text=trial.AimConfirmed&&trial.Sky.Target==PracticeSite?"PŘÍSTAV ZAMĚŘEN":"TRÉNINK DOKONČEN";
+                phase.text=trial.AimConfirmed&&trial.Sky.Target==PracticeSite?"PŘÍSTAV ZAMĚŘEN":"STANICE PŘIPRAVENA";
                 action.color=Hue(Mint);
                 action.text=TabletKey+"   /   Otevři mapu misí";
                 return;
@@ -420,7 +455,7 @@ namespace Tempest
                 }
             }
             else if(Portable(held))tip=TransferHint(held);
-            else if(hoverSite>=0 && (!GuideSteps||focus!=RadarTarget) && !needTravel)
+            else if(!xr&&hoverSite>=0 && (!GuideSteps||focus!=RadarTarget) && !needTravel)
                 tip=trial.Site(hoverSite)+(trial.TargetSet&&trial.Sky.Target==hoverSite?"   /   Zaměřeno":"");
             else if(hot>=0 && (hot!=focus || !GuideSteps) && !needTravel && (!GuideSteps||focus<0) && now>hoverTime && trial.Allowed(hot))
                 tip=hot<Gesture.Length?Gesture[hot]:Short(hot);

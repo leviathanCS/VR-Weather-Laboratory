@@ -15,7 +15,6 @@ namespace Tempest
         Quaternion padBasis,padWrist,padFacing;
         Vector3 padOrigin,grabOffset;
         float padScale,padHelpUntil;
-        bool padAway;
         Text padHelp;
         CanvasGroup screenFade;
         void MakeLauncher()
@@ -65,16 +64,45 @@ namespace Tempest
             }
             var led=f.Part("Mission light",V(-390,372,-8));routeLed=led.Root;
             led.Box(Vector3.zero,V(56,11,7),0xFFBC4F,true);
-            var dock=guideParts.Part("Charging cradle",Origin(2)+Base(Pad));
-            dock.Root.localRotation=Quaternion.Euler(8,29,0);
-            dock.Box(V(0,-.086f,.056f),V(.31f,.079f,.045f),0x132331);
-            dock.Box(V(0,-.148f,.016f),V(.37f,.024f,.093f),0x374C61);
-            dock.Box(V(0,-.148f,-.032f),V(.086f,.005f,.004f),0x63FFCE,true);
-            dock.Label(GameTitle.Name,V(0,-.19f,.01f),.031f,0xC5F5EA);
-            dock.Label(GameTitle.Subtitle,V(0,-.224f,.01f),.0165f,0xA6D3DC);
+        }
+        // Fit only when called or explicitly recalled. Keep the angular size
+        // constant and the tablet still when the operator looks away.
+        readonly System.Collections.Generic.List<TouchShape> deskShapes=new System.Collections.Generic.List<TouchShape>(96);
+        float TabletDepth(Quaternion facing,float desired)
+        {
+            if(!Surfaces.Enabled)return desired;
+            Surfaces.Refresh();
+            Vector3 eye=Eye.transform.position;
+            Vector3 ahead=facing*Vector3.forward,right=facing*Vector3.right;
+            Vector3 centre=eye+ahead*(desired*.75f)-Vector3.up*.078f;
+            var bounds=Vector3.one*.49f;
+            Surfaces.Collect(centre-bounds,centre+bounds,deskShapes);
+            if(deskShapes.Count==0)return desired;
+            // Sweep a conservative screen from the operator outward. A
+            // physical part behind the outer edge must not obscure the keys.
+            for(float d=.34f;d<desired+.019f;d+=.019f)
+            {
+                Vector3 p=eye+ahead*d-Vector3.up*.078f;
+                float r=d*.085f+.013f;
+                foreach(var part in deskShapes)
+                {
+                    if(part.Id==SurfaceId.Screen||part.Id==SurfaceId.PracticeDial||part.Id==SurfaceId.PracticeBar)continue;
+                    if(!part.Near(p,d*.87f))continue;
+                    for(int i=-5;i<=5;i++)
+                    for(int j=-3;j<=3;j++)
+                    {
+                        Vector3 probe=p+right*(d*i*.125f)+Vector3.up*(d*j*.112f);
+                        if(part.Near(probe,r)&&part.Distance(probe,out _)<r)
+                            return Mathf.Clamp(d-.022f,.34f,desired);
+                    }
+                }
+            }
+            return desired;
         }
         void PadFrame()
         {
+            instruments.TabletClearance(xr&&paused);
+            if(casing.gameObject.activeSelf!=paused)casing.gameObject.SetActive(paused);
             ReceiptSlide();PlaceTrainer();
             float now=Time.unscaledTime;
             if(paused)
@@ -83,19 +111,14 @@ namespace Tempest
                 bool help=xr&&!ControllerLessonActive&&!ReceiptBusy&&(holdPad||now<padHelpUntil);
                 if(padHelp.enabled!=help)padHelp.enabled=help;
                 if(help)padHelp.text=holdPad?"Pusť madlo pro připnutí":
-                    (career.LeftHand?"X":"A")+"   Přiblížit      •      B / Y   Zavřít";
+                    "Spoušť   Výběr     •     "+(career.LeftHand?"X":"A")+"   Srovnat     •     B / Y   Zavřít";
                 screenFade.alpha=.82f+.18f*Mathf.SmoothStep(0,1,(now-changeTime)*10);
-            }
-            else
-            {
-                casing.SetPositionAndRotation(trial.Point(Pad),Quaternion.Euler(8,29,0));
-                casing.localScale=Vector3.one*.000342f;
             }
             routeLed.gameObject.SetActive(career.Started && !trial.Guided);
         }
         // Save the actual rail, rather than assigning a rail based on which
         // hand touched it. A regrip must not teleport the reading surface.
-        void TakeTablet(Hand h,bool fromDock)
+        void TakeTablet(Hand h)
         {
             float x=casing.InverseTransformPoint(h.Palm).x;
             padSide=Mathf.Abs(x)>333?(x<0?-1:1):(h==hands[0]?-1:1);
@@ -103,21 +126,14 @@ namespace Tempest
             h.Down=true;h.Button=-1;h.Contact=h.ScreenReady=false;
             padWrist=h.RawRotation;
             padBasis=hud.rotation;
-            padScale=fromDock?.000362f:hud.lossyScale.x;
-            padAway=!fromDock;
+            padScale=hud.lossyScale.x;
             padOrigin=Eye.transform.position;
             // Keep the exact viewing angle on re-grip, including a deliberate
             // roll. Only a new displacement should tilt the screen towards us.
             Vector3 sight=hud.position-padOrigin;
-            padFacing=fromDock||sight.sqrMagnitude<=.04f?Quaternion.identity:
+            padFacing=sight.sqrMagnitude<=.04f?Quaternion.identity:
                 Quaternion.Inverse(Quaternion.LookRotation(sight,Vector3.up))*padBasis;
-            if(fromDock)
-            {
-                var rail=new Vector3(padSide*707,-107,16)*padScale;
-                var wrap=Quaternion.LookRotation(Vector3.forward,padSide*Vector3.right)*Quaternion.Euler(-22,0,0);
-                grabOffset=rail+wrap*new Vector3(0,.046f,-.0275f);
-            }
-            else grabOffset=Quaternion.Inverse(padBasis)*(h.Palm-hud.position);
+            grabOffset=Quaternion.Inverse(padBasis)*(h.Palm-hud.position);
             h.Pulse(.29f,.036f);
             FollowPad(h,true);
         }
@@ -127,7 +143,6 @@ namespace Tempest
             // while allowing a little wrist tilt. Do not copy head jitter to text.
             Vector3 eye=Eye.transform.position;
             Vector3 palm=h.Palm;
-            padAway|=(palm-trial.Point(Pad)).sqrMagnitude>.23f*.23f;
             Quaternion relative=Quaternion.Inverse(padBasis)*h.RawRotation*Quaternion.Inverse(padWrist)*padBasis;
             Vector3 turn=relative.eulerAngles;
             float Tilt(float angle,float cap)=>Mathf.Clamp(Mathf.DeltaAngle(0,angle)*.42f,-cap,cap);
@@ -176,6 +191,29 @@ namespace Tempest
             PinTablet();
             FitGuide();SyncTablet();
         }
+        bool AimTablet(Hand h,Ray ray)
+        {
+            h.Button=-1;
+            if(ReceiptBusy||h.WaitRelease||h.Contact||h==padHand||
+               Vector3.Dot(ray.direction,hud.forward)<.08f||
+               !new Plane(-hud.forward,hud.position).Raycast(ray,out float distance)||distance<.018f||distance>2.2f)
+            {
+                h.Line.localScale=h.Tip.localScale=Vector3.zero;
+                return false;
+            }
+            Vector3 p=hud.InverseTransformPoint(ray.GetPoint(distance));
+            // Show a short aiming guide near the rim, never a long ray
+            // behind the tablet or in the player's peripheral vision.
+            bool glass=Mathf.Abs(p.x)<=755&&Mathf.Abs(p.y)<=412;
+            if(glass)h.Button=FindButton(ray,out _);
+            float length=glass?Mathf.Max(.006f,distance-.009f):Mathf.Min(.115f,distance*.57f);
+            var q=Quaternion.LookRotation(ray.direction);
+            h.Line.SetPositionAndRotation(ray.GetPoint(length*.5f),q);
+            h.Line.localScale=new Vector3(.0017f,.0017f,length);
+            h.Tip.SetPositionAndRotation(ray.GetPoint(length),q);
+            h.Tip.localScale=glass?Vector3.one*(h.Button>=0?.86f:.54f):Vector3.zero;
+            return h.Button>=0;
+        }
         // One press per approach, with a larger release plane to tolerate hand jitter.
         bool TouchScreen(Hand h,float grip,float trigger)
         {
@@ -192,19 +230,14 @@ namespace Tempest
                 h.Line.localScale=h.Tip.localScale=Vector3.zero;
                 h.Button=-1;
                 h.Down=grip>.24f||trigger>.24f;
-                if(grip<.24f)
-                {
-                    bool dock=padAway&&spot==2&&(h.Palm-trial.Point(Pad)).sqrMagnitude<.117f*.117f;
-                    PinTablet();
-                    if(dock)OpenPage(-1);
-                }
+                if(grip<.24f)PinTablet();
                 else FollowPad(h);
                 return true;
             }
             var p=hud.InverseTransformPoint(h.Palm);
-            if(grip>.55f&&!h.Down&&padHand==null&&h.Reaches(SurfaceId.Screen)&&Mathf.Abs(p.z)<410&&Mathf.Abs(p.y)<419&&Mathf.Abs(p.x)>478&&Mathf.Abs(p.x)<872)
+            if(grip>.55f&&!h.Down&&padHand==null&&h.Reaches(SurfaceId.Screen,.018f)&&Mathf.Abs(p.z)<410&&Mathf.Abs(p.y)<419&&Mathf.Abs(p.x)>478&&Mathf.Abs(p.x)<872)
             {
-                TakeTablet(h,false);return true;
+                TakeTablet(h);return true;
             }
             // The screen is rigid. Measure the attempted stroke against the
             // tracked tip but require the visible index to meet the same glass.
@@ -218,7 +251,7 @@ namespace Tempest
                 h.ScreenReady=inside&&dz>=-.42f&&dz<-.024f;
                 return false;
             }
-            if(h.Contact)return true;
+            if(h.Contact){h.Line.localScale=h.Tip.localScale=Vector3.zero;return true;}
             if(h.Down||grip>.48f||trigger>.34f||!h.ScreenReady)return false;
             var tap=new Ray(index-hud.forward*.13f,hud.forward);
             int key=FindButton(tap,out _);

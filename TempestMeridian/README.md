@@ -2,7 +2,7 @@
 
 ## Poslední meteorologická stanice
 
-Verze 7.8.0 pro Meta Quest 2, Meta Quest 3 a macOS
+Verze 7.9.0 pro Meta Quest 2, Meta Quest 3 a macOS
 
 Vyber město, přečti si krátkou prosbu a namíchej počasí. V každém z deseti měst můžeš pět misí plnit v libovolném pořadí. Další město se otevře po splnění všech pěti různých misí. Stačí i jedna hvězda za každou.
 
@@ -12,15 +12,17 @@ Vyber město, přečti si krátkou prosbu a namíchej počasí. V každém z des
 - **Mac s Apple Silicon** používá `Builds/TEMPEST Meridian.app`. Aplikace má lokální podpis pro testování a neprošla notářským ověřením od Applu.
 - **Úpravy v Unity** vyžadují složku `TempestMeridian`. Po rozbalení ji přidej přes Unity Hub. Musí obsahovat vedle sebe `Assets`, `Packages` a `ProjectSettings`. Složku `Library` si editor vytvoří sám. Ve složce `Builds/Captures` najdeš snímky přímo ze hry.
 
-[Ukázka hlavní páky se zvukem](Builds/Captures/78-vypust.mp4) zachycuje první misi se simulovanou rukou na Macu. Záběr má pevný pohled jako při nehybné hlavě v brýlích. Zvuk je sestavený z efektů ze hry.
+[Ukázka hlavní páky se zvukem](Builds/Captures/79-vypust.mp4) zachycuje první misi se simulovanou rukou na Macu. Záběr má pevný pohled jako při nehybné hlavě v brýlích. Zvuk je sestavený z efektů ze hry.
 
 ## První minuty ve VR
 
-**Paprsek je z výroby vypnutý.** Přilož rukavici k madlu, sevři boční úchop, pohni rukou a pusť. U tlačítek nech spoušť i úchop volné. Natáhni ukazovák a zatlač zepředu až do cvaknutí. Před dalším stiskem prst oddal.
+**Tablet a nabídky** ovládáš paprskem z kterékoliv ruky. Namiř na tlačítko a stiskni spoušť. Můžeš také klepnout prstem. V prvním výcviku začni tlačítkem **Vybrat**.
 
-**Chceš ovládat přístroje z dálky?** Na levém ovladači stiskni **Menu → Pohodlí a VR → Paprsek**. V zapnutém režimu namiř a stiskni spoušť. Při manipulaci spoušť drž a pohni ovladačem. Přímý dotyk funguje dál. Volba se ukládá i po vypnutí hry.
+**Stroje** ovládáš přímo rukama. Přibliž ruku k madlu, sevři boční úchop, pohni rukou a pusť. Když chybí poslední dva centimetry, rukavice se při sevření přichytí. Při stisku tlačítka nech spoušť a úchop volné. Ukazováčkem zatlač zepředu až do cvaknutí, potom prst oddal.
 
-Při prvním spuštění ve VR si vyzkoušej dotyk, páku, ventil, chůzi a zkratky. Polož ruku na žluté madlo, sevři boční úchop a táhni dolů. Povol úchop, chyť okraj ventilu a otoč doprava. Pohyb ve vzduchu nestačí. Výcvik pozastaví misi a neovlivní nastavení strojů. Tlačítkem **B** nebo **Y** ho můžeš přeskočit. Znovu ho najdeš přes **Menu → Výcvik ovladačů**. Na Macu otevři výcvik přes **H** a zkus páku a ventil myší.
+**Paprsky u strojů** jsou ve výchozím nastavení vypnuté. Přepneš je přes **Menu → Pohodlí a VR → Stroje**. K ovládání na dálku namiř a stiskni spoušť. Při tahu ji drž a pohni ovladačem. Hra si volbu pamatuje. Na tabletu zůstávají paprsky zapnuté vždy.
+
+Výcvik tě provede pákou, ventilem, chůzí a zkratkami. Polož ruku na žluté madlo, sevři boční úchop a táhni dolů. Povol úchop, chyť okraj ventilu a otoč doprava. Výcvik pozastaví misi a neovlivní nastavení strojů. Tlačítkem **B** nebo **Y** ho můžeš přeskočit. Znovu ho najdeš přes **Menu → Výcvik ovladačů**. Na Macu otevři výcvik přes **H**.
 
 V nové hře nejprve zapoj hadici, zajisti objímku, otevři ventil a třikrát stlač pumpu. U rozvaděče uchop vodorovné žluté madlo a vysuň roletu nahoru. Potom vlož pojistku, připoj kabel a otoč klíčkem. Zprovoznění se uloží. Pokud už stanice v předchozí verzi fungovala, rovnou si vyzkoušíš opravu.
 
@@ -28,7 +30,9 @@ V nové hře nejprve zapoj hadici, zajisti objímku, otevři ventil a třikrát 
 
 Při výpadku během mise se řiď displejem rozvaděče. U vybité baterie použij zelený díl, při přehřátí modré chladivo a u vadného modulu fialový díl. Po opravě výpusť znovu odjisti. Mimo misi si každou poruchu můžeš vyzkoušet přes **Menu → Trénink oprav**.
 
-**Radar určuje, kam pošleš počasí.** Při výcviku vyber **5 Přístav**. Tlačítkem **A** přibliž mapu na dosah. Ukazováčkem virtuální ruky se dotkni modelu nebo názvu přímo na stole. Před dalším dotykem prst zvedni. Se zapnutým paprskem stačí z dálky namířit paprsek na model, štítek nebo řádek s teplotou a jednou stisknout spoušť. Bílý kroužek ukazuje, kam míříš. Tyrkysová šipka napovídá cíl a žlutý kruh potvrzuje výběr. Pokud se spleteš, klepni na jiné místo. Po výcviku otevři mapu misí tlačítkem **B nebo Y**.
+**Radar** vybírá místo zásahu počasí v aktuálním městě. Když přepneš z Festivalu na Přístav, za oknem uvidíš pořád stejné město. Při příchodu k radaru máš ve VR mapu rovnou na dosah. Přibliž prst k místu nebo jeho názvu a klepni, případně stiskni spoušť těsně u cíle. Před dalším dotykem prst zvedni. Dokud vybíráš cíl, tlačítkem **A** přepneš mezi blízkou mapou a přehledem. Při otevření tabletu se radar zasune a po zavření se vrátí. Se zapnutými paprsky u strojů můžeš mířit i z dálky na model, štítek nebo teplotu.
+
+Při výcviku vyber **5 Přístav**. Bílý kroužek ukazuje, kam míříš. Tyrkysová šipka napovídá cíl a žlutý kruh potvrzuje výběr. Pokud se spleteš, klepni na jiné místo. Potom otevři mapu misí tlačítkem **B nebo Y**.
 
 Trénink je bez času a bodů. Můžeš jej přeskočit. Když nemáš rozehranou misi, znovu ho spustíš přes **Menu → Trénink radaru**.
 
@@ -38,7 +42,11 @@ Ve výchozím nastavení otevře **X** mapu stanice. **A** tě přenese k potře
 
 **Při hraní vsedě** přitáhni držený díl od police směrem k sobě a stiskni **A**. Přesuneš se k zásuvce nebo k pokladně. Díl stále drž, zasuň ho do označeného místa a pusť. Když díl spadne na podlahu, přibliž se k němu tlačítkem **A**. Při výzvě k zastavení počasí tě **A** navede přímo k páce STOP. Páku stáhni rukou.
 
-**Dosah** si hra odhadne při nácviku tahu nebo při prvním úchopu zblízka. Při přiblížení tlačítkem A se poloha přizpůsobí i výšce očí, pokud ji brýle měří od podlahy. V nastavení **Pohodlí a VR → Dosah** si můžeš zvolit pevnou polohu. Ruční korekce výšky funguje v obou režimech. Při změně mezi sezením a stáním můžeš výcvik zopakovat.
+**Dosah** si hra odhadne při nácviku tahu nebo při prvním úchopu zblízka. Při přiblížení tlačítkem A se poloha přizpůsobí i výšce očí, pokud ji brýle měří od podlahy. V nastavení **Pohodlí a VR → Dosah** si můžeš zvolit pevnou polohu. Ruční korekce výšky funguje v obou režimech.
+
+**Výšku** změníš přes **Menu → Pohodlí a VR** v krocích po 8 cm od −48 do +16 cm. Volba se ukládá. Tlačítkem **Srovnat** se vrátíš na 0 cm. Při zvedání dílu z podlahy se snížení dočasně omezí.
+
+**Nápověda ve VR** je na displejích u strojů. Ve věži se podívej na monitor vlevo od hlavní páky. Žlutý kroužek označí ovladač, barevná ryska pomůže s nastavením. Krátký pokyn najdeš také na zápěstí.
 
 **Hodinky** stačí natočit k očím. Při ovládání stroje ukazují, co právě nastavuješ. Při časované misi zůstává nahoře čas. V nabídce **Pohodlí a VR** můžeš prohodit stranu chůze a tím i zápěstí s hodinkami.
 
@@ -63,9 +71,9 @@ V nabídce **Pohodlí a VR** změníš výšku, prohodíš strany pohybu, uprav�
 
 ## Mise na tabletu
 
-- **B nebo Y** otevře i zavře tablet. Můžeš ho také vytáhnout ze stojanu vpravo u výpusti. Drž boční madlo a druhou rukou se dotkni tlačítka. Před dalším dotykem prst oddal.
-- Pusť madlo a tablet zůstane na místě. Za kterékoliv madlo ho opět přemístíš. Otevřený tablet přivoláš před sebe přes **A** (po prohození rukou **X**). Pro vrácení do stojanu ho přines ke stojanu a pusť.
-- Klepni na město na mapě nebo na ostrov na glóbusu. V náhledu zamčeného města si můžeš přečíst úkoly. Klepni na řádek. Vedle všech pěti misí uvidíš cíl, odměnu a čas. Teprve tlačítko **Spustit misi** zahájí pokus. Prohlížení mapy pozastaví čas i počasí.
+- **B nebo Y** otevře i zavře tablet. Na Macu použij **T**. Namiř na město a stiskni spoušť nebo se dotkni obrazovky. Při prohlížení můžeš tablet uchopit za jedno z bočních madel. Po puštění zůstane na místě. Přivolej ho zpět před sebe přes **A** (po prohození rukou **X**).
+- **Glóbus** je vpravo u výpusti. Namiř na něj ovladačem a stiskni **A**, abys stál přímo u něj. Sevři úchop a táhni do stran nebo nahoru a dolů. Krátkým stiskem úchopu u ostrova vybereš město. Jeho název se ukáže na štítku nad glóbusem. Přes **B nebo Y** otevřeš rovnou jeho pět misí.
+- V náhledu zamčeného města si můžeš přečíst úkoly. Klepni na řádek. Vedle všech pěti misí uvidíš cíl, odměnu a čas. Teprve tlačítko **Spustit misi** zahájí pokus. Prohlížení mapy pozastaví čas i počasí.
 - **Od první mise** klepni na radaru na požadované místo. Počasí mimo cíl se do úkolu nepočítá. V **Porto Lumě** máš nápovědu a neomezený čas. U časovaných misí uvidíš hodiny už před spuštěním. Celkem jich je 17.
 - Pokyn na displeji se mění podle aktuálního kroku. Když potřebuješ pomoc, otevři **Aktuální mise → Zapnout nápovědu**. Na hodinkách uvidíš zbývající čas nebo postup. První město má nápovědu zapnutou rovnou.
 - **Volná hra** je dole na kartě každého odemčeného města. Vyber místo na radaru a zkoušej počasí bez úkolů a časomíry. Voda a energie se doplňují automaticky a nevznikají samovolné poruchy. Instalované moduly fungují a nové objevy se uloží. Volná hra nepřidává hvězdy ani odměny za mise. Při přechodu z aktivní mise potvrď ukončení pokusu.
@@ -103,8 +111,8 @@ Po splnění mise získáš nejvyšší počet hvězd, pro který platí všechn
 |---|---|---|
 | Uchopit a táhnout | Drž levé tlačítko a táhni | Dotkni se madla, drž boční úchop a pohni rukou |
 | Stisknout tlačítko | Klikni levým tlačítkem | Volným ukazovákem zatlač zepředu |
-| Ovládání na dálku | Myš | Volitelně přes Menu → Pohodlí a VR → Paprsek |
-| Zaměřit místo | 6 a kliknutí na místo či název | Dotkni se modelu nebo názvu na radaru |
+| Ovládání na dálku | Myš | Tablet vždy, stroje volitelně přes Menu → Pohodlí a VR → Stroje |
+| Zaměřit místo | 6 a kliknutí na místo či název | Klepni na model či název nebo u něj stiskni spoušť |
 | Otočit kolem | Táhni po obvodu nebo do strany | Krouživý tah nebo otočení zápěstí zblízka |
 | Chůze po stanici a městě | W A S D | Levá páčka |
 | Prohlédnout díl z police | Drž levé tlačítko a táhni do stran nebo nahoru a dolů | Uchop díl za madlo a otoč zápěstím |
@@ -117,7 +125,7 @@ Po splnění mise získáš nejvyšší počet hvězd, pro který platí všechn
 | Nácvik poruch mimo misi | H → Trénink oprav | Menu → Trénink oprav |
 | Trénink radaru mimo misi | H → Trénink radaru | Menu → Trénink radaru |
 | Výcvik ovladačů | H → Výcvik ovladačů | Menu → Výcvik ovladačů |
-| Tablet s misemi | T nebo tablet ve věži | B nebo Y, případně uchop tablet ve věži |
+| Tablet s misemi | T | B nebo Y |
 | Pauza a manuál | Esc, H nebo otazník | Menu nebo Tablet → Nastavení |
 
 ## Obchod a montáž
@@ -143,10 +151,13 @@ Přechod z předchozích verzí řady 7 zachová hvězdy, mise, vybavení i kred
 
 ## Krátký test v brýlích
 
-1. Nech paprsek vypnutý a zapni **Menu → Výcvik ovladačů**. Sevři ovladač ve vzduchu a pak se dotkni madla. Samotné sevření na dálku nemá nic spustit. Zkus uchopit madlo těsně před dotykem a tahem ho stáhni. Ventilem otoč druhou rukou.
+1. Nech paprsky u strojů vypnuté a zapni **Menu → Výcvik ovladačů**. Sevři ovladač ve vzduchu a pak se dotkni madla. Samotné sevření na dálku nemá nic spustit. Zkus uchopit madlo těsně před dotykem a tahem ho stáhni. Ventilem otoč druhou rukou.
 2. V tréninku oprav si předej pojistku mezi rukama. Odlož ji na desku a zvedni ji. Při hraní vsedě vyzkoušej přiblížení přes **A**. Ověř, že pojistku musíš sám zasunout a pustit.
 3. V obchodě odlož vzorek mimo stojánek. Zkontroluj zůstatek, pak ho zvedni a polož na stojánek. Až stisk **Koupit** má odečíst cenu. Pro zkoušku bez výdajů zvol **Vrátit**.
 4. U první mise sleduj při 90 % závlahy dostupnost páky STOP. Po dokončení otevři na účtence **Rozpis** a vrať se přes **Souhrn**. Na mapě zkontroluj poslední účtenku a ve stejném městě vyzkoušej **Volná hra**.
+5. U výpusti vyber ostrov, otevři tablet a spouští prohlédni jeho mise. Zavři tablet. Paprsky u strojů mají zůstat vypnuté. Vyzkoušej obě krajní polohy radaru a pak ověř dosah každého místa při snížené výšce.
+
+[Nápověda u strojů](Builds/Captures/79-help-1.png) · [Glóbus](Builds/Captures/79-globe.png) · [Radar na dosah](Builds/Captures/79-radar.png) · [Výška ve VR](Builds/Captures/79-height.png)
 
 ## Výkon
 

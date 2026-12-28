@@ -33,14 +33,15 @@ namespace Tempest
                 if(k.id==11)return !PreparingDrill&&!InProgress&&training==0&&!trial.Practising;
                 if(k.id==203)return !PreparingDrill&&!InProgress&&training==0&&career.Started&&!trial.RepairLesson;
                 if(k.id==204)return !PreparingDrill&&!InProgress&&training==0&&career.Started&&!trial.RadarLesson;
-                if(k.id==109)return PreparingDrill||InProgress||training!=0||trial.Practising;
+                if(k.id==12)return xr&&(training!=0||trial.Practising);
+                if(k.id==109)return PreparingDrill||InProgress||!xr&&(training!=0||trial.Practising);
                 if(k.id>=70&&k.id<=79)return !Calibrating;
                 if(k.id==122&&k.layer<0)return !ReadingReceipt&&!PreparingDrill&&!RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&career.Started&&training==0&&!trial.Practising;
                 if(k.id==169)return !ReadingReceipt&&!RoutePage&&page!=CurrentPage&&page!=ConfirmSwitch&&page!=0;
                 return true;
             }
             if(k.id==89)return !xr&&training==0&&InProgress&&level>0;
-            if(xr&&k.id!=12)return false;
+            if(xr)return false;
             if(k.id==12)return training!=0||trial.Practising;
             if(k.id==17&&(PreparingDrill||trial.Practising))return false;
             return !Calibrating||k.id==4;
@@ -58,6 +59,7 @@ namespace Tempest
             buildingLayer=0;
             KeyAt(menu,11,-320,-27,304,70,"Zopakovat úvod",24);
             KeyAt(menu,109,-320,-27,304,70,"Zpět k úkolu",26);
+            KeyAt(menu,12,-320,-27,304,70,"Přeskočit výcvik",24);
             KeyAt(menu,87,0,-27,304,70,"Přesun",27);
             KeyAt(menu,30,320,-27,304,70,"Kvalita",25);
             KeyAt(menu,31,-320,-111,304,70,"Nápověda",24);
@@ -79,6 +81,18 @@ namespace Tempest
             KeyAt(menu,169,237,-292,452,78,"Ovládání",28);
         }
 
+        void ToggleTablet()
+        {
+            if(paused){OpenPage(-1);return;}
+            if(spot==2&&pendingIsland>=0&&!trial.Practising&&!PreparingDrill)
+            {
+                int island=pendingIsland;
+                ClearIsland();
+                PreviewCity(island);
+                return;
+            }
+            OpenPage(Home);
+        }
         void OpenPage(int id)
         {
             if((id==Home||id==Region) && (training>0||!career.Started||trial.Practising||PreparingDrill))
@@ -93,9 +107,12 @@ namespace Tempest
             if(!paused)chapter=level;
             bool moved=!paused||id<0;
             paused=id>=0;page=Mathf.Max(0,id);
+            instruments.TabletClearance(xr&&paused);
+            if(casing.gameObject.activeSelf!=paused)casing.gameObject.SetActive(paused);
             if(paused)Header("");
             if(!paused){padHand=null;holdPad=false;pendingJob=pendingPlay=-1;}
             if(moved||padHand==null&&!xr)FitGuide();
+            if(paused)SyncTablet();
             if(xr&&paused&&moved&&!ReadingReceipt)padHelpUntil=Time.unscaledTime+3.6f;
             changeTime=Time.unscaledTime;
             refresh=0;
@@ -110,6 +127,7 @@ namespace Tempest
             if(id==204){if(trial.RepairLesson)FinishRepairLesson(true);else OpenPage(RepairPage);return;}
             if(id>=205&&id<=208&&page==RepairPage){StartRepairLesson(Drills[id-205],false);return;}
             if(id==18||id==62){OpenPage(-1);return;}
+            if(id==17&&!paused){ToggleTablet();return;}
             if(id==17||id==122){OpenPage(Home);return;}
             if(id==169){OpenPage(0);return;}
             if(id==109){ResumeTask();return;}

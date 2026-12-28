@@ -8,9 +8,9 @@ namespace Tempest
         public Vector3 Loose;
         public static bool Portable(int id)=>id==Cartridge||id==Lead||id==Cell||id==Cool||id==Spare||id==Unit||id==Wire||id==Jumper;
         public static bool Rotary(int id)=>id==Gate||id==Moisture||id==Collar||id==Ignition;
-        public static bool Button(int id)=>id==Lamp||id==Safety||id==Pad;
+        public static bool Button(int id)=>id==Lamp||id==Safety;
         public static bool Latch(int id)=>id==Door||id==Cut||id==Cover||id==Crate;
-        readonly float[] pulls=new float[Pad+1];
+        readonly float[] pulls=new float[Wire+1];
         public float GripTravel(int id)=>pulls[id];
         public void CancelGrip(int id)
         {
@@ -38,7 +38,7 @@ namespace Tempest
             Cover=>new Vector3(-.68f,.84f,-.24f),Safety=>new Vector3(-.68f,.84f,-.2f),
             StopBar=>new Vector3(-1.12f,1.35f,-.22f),Jumper=>new Vector3(.539f,1.607f,-.253f),
             Crate=>new Vector3(-.73f,1.43f,-.37f), Unit=>new Vector3(-.73f,1.27f,-.22f),
-            Wire=>new Vector3(.48f,.88f,-.22f),Pad=>new Vector3(1.245f,1.092f,-.232f),_=>Vector3.zero
+            Wire=>new Vector3(.48f,.88f,-.22f),_=>Vector3.zero
         };
         Vector3 Part(int id)
         {
@@ -63,7 +63,7 @@ namespace Tempest
             RadarTarget=>!Down&&!Over, Cover=>!Uncovered&&!Down, Safety=>Uncovered&&!Armed&&!Down,
             StopBar=>!Down, Jumper=>Upgrade(3)&&!Down,
             Crate=>Book.Order>=0&&!Book.Stowed&&Delivery>=1,Unit=>Book.Stowed&&!Book.Mounted,
-            Wire=>Book.Order>=0&&Book.Mounted,Pad=>true,_=>false
+            Wire=>Book.Order>=0&&Book.Mounted,_=>false
         };
         public void Press(int id)
         {

@@ -1,4 +1,4 @@
-TEMPEST: Meridian 7.8.0
+TEMPEST: Meridian 7.9.0
 Poslední meteorologická stanice
 Unity 6000.7.1f1
 Automated checks on macOS, with simulated controller inputs and mission timing.
@@ -19,17 +19,17 @@ PhenomenaChecks passed · 30 catalogue entries, 19 releases, weather history, re
 RouteSimulationChecks passed · 50 missions at 72 and 90 Hz, 17 deadlines, 10 replays per pass, gates, targeting, commissioning, shopping, STOP, live regulation, free play, stars and credit reconciliation.
 
 TEMPEST PLAY CHECK COMPLETE. Errors: 0
-2084 successful checks.
+2260 successful checks.
 
-MESH SUMMARY 29193382 visible vertices, max intrusion 0.00000 m
+MESH SUMMARY 30060006 visible vertices, max intrusion 0.00000 m
 ENVELOPE 33108 samples, exposed 0.00000 m
-COST lever 0.215 ms per simulated frame / both hands / two passes. 55486 shapes
-COST relief 0.586 ms per simulated frame / both hands / two passes. 55486 shapes
-COST cabinet 0.212 ms per simulated frame / both hands / two passes. 55486 shapes
-TOUCH SUMMARY checked 4673 frames, max overlap 0.00028 m
+COST lever 0.217 ms per simulated frame / both hands / two passes. 55499 shapes
+COST relief 0.586 ms per simulated frame / both hands / two passes. 55499 shapes
+COST cabinet 0.214 ms per simulated frame / both hands / two passes. 55499 shapes
+TOUCH SUMMARY checked 4816 frames, max overlap 0.00028 m
 
 PASS: first visit opens interactive training
-PASS: player identity TEMPEST: Meridian 7.8.0
+PASS: player identity TEMPEST: Meridian 7.9.0
 PASS: must actually aim first
 PASS: mouse look turns toward the beacon and clears previous prompt
 PASS: button press verified
@@ -1284,7 +1284,7 @@ PASS: physical contact by default for both new and existing saves
 PASS: optional pointer persists
 PASS: turning the pointer off persists
 PASS: Touch and Touch Plus hand assignment
-PASS: physical map built with 55486 primitives
+PASS: physical map built with 55499 primitives
 PASS: seated and standing calibration reject invalid floor heights
 PASS: resting hand cannot shorten the recorded reach
 PASS: real extension saved with calibration allowance
@@ -1318,25 +1318,29 @@ PASS: gloves and wrist instruments
 PASS: XR pointer previews the second city
 PASS: tracked fingertip opens the same mission list
 PASS: globe label clears the connected coil at all heights, eye 0
-PASS: tracked tablet pickup 0
-PASS: tablet follows hand 0
+PASS: no tablet or hidden touch target below globe 0
+PASS: tracked tablet rail 0
+PASS: tablet follows its full-size rail 0
 PASS: the actual handle stays close to the tracked palm 0
 PASS: other hand opens the Porto mission list 0
 PASS: held tablet previews mission five without starting it 0
 PASS: locked city allows previews only 0
 PASS: selecting a timed mission leaves the clock stopped 0
 PASS: direct touch opens the selected illustration 0
-PASS: return to charging stand 0
+PASS: tablet pins after releasing rail 0
+PASS: tablet closes by button 0
 PASS: globe label clears the connected coil at all heights, eye 1
-PASS: tracked tablet pickup 1
-PASS: tablet follows hand 1
+PASS: no tablet or hidden touch target below globe 1
+PASS: tracked tablet rail 1
+PASS: tablet follows its full-size rail 1
 PASS: the actual handle stays close to the tracked palm 1
 PASS: other hand opens the Porto mission list 1
 PASS: held tablet previews mission five without starting it 1
 PASS: locked city allows previews only 1
 PASS: selecting a timed mission leaves the clock stopped 1
 PASS: direct touch opens the selected illustration 1
-PASS: return to charging stand 1
+PASS: tablet pins after releasing rail 1
+PASS: tablet closes by button 1
 PASS: idle station cannot launch weather
 PASS: returning VR operator can practise with a real mission save
 PASS: pointing alone only previews the site
@@ -1420,7 +1424,8 @@ PASS: stroke below the detent remains idle until moved further
 PASS: lost tracking cancels stroke and waits for grip release
 PASS: one valid stroke produces exactly one release sound
 PASS: menu cancels pending recoil impulses
-PASS: near-hand globe opens mission list
+PASS: globe selects without opening a screen
+PASS: button opens the selected island
 PASS: globe preserves the active weather
 PASS: continuing from the mission row preserves the active weather
 PASS: second city requires manual radar targeting
@@ -1617,126 +1622,222 @@ PASS: safe approach depth for part 17
 PASS: safe approach depth for part 18
 PASS: safe approach depth for part 19
 PASS: radar approach faces the centre and presents the touch surface
+PASS: seated reach for the label and model 0 / height -6
+PASS: close ray 0 / height -6 at (0.15, 0.77, -4.36)
+PASS: close ray 0 / height -6 at (0.15, 0.70, -4.32)
+PASS: close ray 0 / height -6 at (0.67, 2.11, -5.43)
+PASS: seated reach for the label and model 1 / height -6
+PASS: close ray 1 / height -6 at (0.31, 0.94, -4.43)
+PASS: close ray 1 / height -6 at (0.31, 0.87, -4.39)
+PASS: close ray 1 / height -6 at (0.00, 2.11, -5.43)
+PASS: seated reach for the label and model 2 / height -6
+PASS: close ray 2 / height -6 at (0.25, 1.10, -4.50)
+PASS: close ray 2 / height -6 at (0.25, 1.03, -4.46)
+PASS: close ray 2 / height -6 at (-0.67, 2.11, -5.43)
+PASS: seated reach for the label and model 3 / height -6
+PASS: close ray 3 / height -6 at (-0.01, 1.04, -4.47)
+PASS: close ray 3 / height -6 at (-0.01, 0.97, -4.43)
+PASS: close ray 3 / height -6 at (0.67, 1.92, -5.43)
+PASS: seated reach for the label and model 4 / height -6
+PASS: close ray 4 / height -6 at (-0.28, 0.97, -4.44)
+PASS: close ray 4 / height -6 at (-0.28, 0.90, -4.40)
+PASS: close ray 4 / height -6 at (0.00, 1.92, -5.43)
+PASS: seated reach for the label and model 5 / height -6
+PASS: close ray 5 / height -6 at (-0.16, 0.77, -4.36)
+PASS: close ray 5 / height -6 at (-0.16, 0.70, -4.32)
+PASS: close ray 5 / height -6 at (-0.67, 1.92, -5.43)
+PASS: seated reach for the label and model 0 / height -5
+PASS: close ray 0 / height -5 at (0.15, 0.85, -4.36)
+PASS: close ray 0 / height -5 at (0.15, 0.78, -4.32)
+PASS: close ray 0 / height -5 at (0.67, 2.19, -5.43)
+PASS: seated reach for the label and model 1 / height -5
+PASS: close ray 1 / height -5 at (0.31, 1.02, -4.43)
+PASS: close ray 1 / height -5 at (0.31, 0.95, -4.39)
+PASS: close ray 1 / height -5 at (0.00, 2.19, -5.43)
+PASS: seated reach for the label and model 2 / height -5
+PASS: close ray 2 / height -5 at (0.25, 1.18, -4.50)
+PASS: close ray 2 / height -5 at (0.25, 1.11, -4.46)
+PASS: close ray 2 / height -5 at (-0.67, 2.19, -5.43)
+PASS: seated reach for the label and model 3 / height -5
+PASS: close ray 3 / height -5 at (-0.01, 1.12, -4.47)
+PASS: close ray 3 / height -5 at (-0.01, 1.05, -4.43)
+PASS: close ray 3 / height -5 at (0.67, 2.00, -5.43)
+PASS: seated reach for the label and model 4 / height -5
+PASS: close ray 4 / height -5 at (-0.28, 1.05, -4.44)
+PASS: close ray 4 / height -5 at (-0.28, 0.98, -4.40)
+PASS: close ray 4 / height -5 at (0.00, 2.00, -5.43)
+PASS: seated reach for the label and model 5 / height -5
+PASS: close ray 5 / height -5 at (-0.16, 0.85, -4.36)
+PASS: close ray 5 / height -5 at (-0.16, 0.78, -4.32)
+PASS: close ray 5 / height -5 at (-0.67, 2.00, -5.43)
+PASS: seated reach for the label and model 0 / height -4
+PASS: close ray 0 / height -4 at (0.15, 0.93, -4.36)
+PASS: close ray 0 / height -4 at (0.15, 0.86, -4.32)
+PASS: close ray 0 / height -4 at (0.67, 2.27, -5.43)
+PASS: seated reach for the label and model 1 / height -4
+PASS: close ray 1 / height -4 at (0.31, 1.10, -4.43)
+PASS: close ray 1 / height -4 at (0.31, 1.03, -4.39)
+PASS: close ray 1 / height -4 at (0.00, 2.27, -5.43)
+PASS: seated reach for the label and model 2 / height -4
+PASS: close ray 2 / height -4 at (0.25, 1.26, -4.50)
+PASS: close ray 2 / height -4 at (0.25, 1.19, -4.46)
+PASS: close ray 2 / height -4 at (-0.67, 2.27, -5.43)
+PASS: seated reach for the label and model 3 / height -4
+PASS: close ray 3 / height -4 at (-0.01, 1.20, -4.47)
+PASS: close ray 3 / height -4 at (-0.01, 1.13, -4.43)
+PASS: close ray 3 / height -4 at (0.67, 2.08, -5.43)
+PASS: seated reach for the label and model 4 / height -4
+PASS: close ray 4 / height -4 at (-0.28, 1.13, -4.44)
+PASS: close ray 4 / height -4 at (-0.28, 1.06, -4.40)
+PASS: close ray 4 / height -4 at (0.00, 2.08, -5.43)
+PASS: seated reach for the label and model 5 / height -4
+PASS: close ray 5 / height -4 at (-0.16, 0.93, -4.36)
+PASS: close ray 5 / height -4 at (-0.16, 0.86, -4.32)
+PASS: close ray 5 / height -4 at (-0.67, 2.08, -5.43)
+PASS: seated reach for the label and model 0 / height -3
+PASS: close ray 0 / height -3 at (0.15, 1.01, -4.36)
+PASS: close ray 0 / height -3 at (0.15, 0.94, -4.32)
+PASS: close ray 0 / height -3 at (0.67, 2.35, -5.43)
+PASS: seated reach for the label and model 1 / height -3
+PASS: close ray 1 / height -3 at (0.31, 1.18, -4.43)
+PASS: close ray 1 / height -3 at (0.31, 1.11, -4.39)
+PASS: close ray 1 / height -3 at (0.00, 2.35, -5.43)
+PASS: seated reach for the label and model 2 / height -3
+PASS: close ray 2 / height -3 at (0.25, 1.34, -4.50)
+PASS: close ray 2 / height -3 at (0.25, 1.27, -4.46)
+PASS: close ray 2 / height -3 at (-0.67, 2.35, -5.43)
+PASS: seated reach for the label and model 3 / height -3
+PASS: close ray 3 / height -3 at (-0.01, 1.28, -4.47)
+PASS: close ray 3 / height -3 at (-0.01, 1.21, -4.43)
+PASS: close ray 3 / height -3 at (0.67, 2.16, -5.43)
+PASS: seated reach for the label and model 4 / height -3
+PASS: close ray 4 / height -3 at (-0.28, 1.21, -4.44)
+PASS: close ray 4 / height -3 at (-0.28, 1.14, -4.40)
+PASS: close ray 4 / height -3 at (0.00, 2.16, -5.43)
+PASS: seated reach for the label and model 5 / height -3
+PASS: close ray 5 / height -3 at (-0.16, 1.01, -4.36)
+PASS: close ray 5 / height -3 at (-0.16, 0.94, -4.32)
+PASS: close ray 5 / height -3 at (-0.67, 2.16, -5.43)
 PASS: seated reach for the label and model 0 / height -2
-PASS: close ray 0 / height -2 at (0.18, 1.03, -4.42)
-PASS: close ray 0 / height -2 at (0.18, 0.96, -4.36)
-PASS: close ray 0 / height -2 at (0.67, 2.10, -5.43)
+PASS: close ray 0 / height -2 at (0.15, 1.09, -4.36)
+PASS: close ray 0 / height -2 at (0.15, 1.02, -4.32)
+PASS: close ray 0 / height -2 at (0.67, 2.43, -5.43)
 PASS: seated reach for the label and model 1 / height -2
-PASS: close ray 1 / height -2 at (0.37, 1.21, -4.55)
-PASS: close ray 1 / height -2 at (0.37, 1.14, -4.49)
-PASS: close ray 1 / height -2 at (0.00, 2.10, -5.43)
+PASS: close ray 1 / height -2 at (0.31, 1.26, -4.43)
+PASS: close ray 1 / height -2 at (0.31, 1.19, -4.39)
+PASS: close ray 1 / height -2 at (0.00, 2.43, -5.43)
 PASS: seated reach for the label and model 2 / height -2
-PASS: close ray 2 / height -2 at (0.30, 1.39, -4.68)
-PASS: close ray 2 / height -2 at (0.30, 1.31, -4.61)
-PASS: close ray 2 / height -2 at (-0.67, 2.10, -5.43)
+PASS: close ray 2 / height -2 at (0.25, 1.42, -4.50)
+PASS: close ray 2 / height -2 at (0.25, 1.35, -4.46)
+PASS: close ray 2 / height -2 at (-0.67, 2.43, -5.43)
 PASS: seated reach for the label and model 3 / height -2
-PASS: close ray 3 / height -2 at (-0.01, 1.32, -4.63)
-PASS: close ray 3 / height -2 at (-0.01, 1.25, -4.57)
-PASS: close ray 3 / height -2 at (0.67, 1.91, -5.43)
+PASS: close ray 3 / height -2 at (-0.01, 1.36, -4.47)
+PASS: close ray 3 / height -2 at (-0.01, 1.29, -4.43)
+PASS: close ray 3 / height -2 at (0.67, 2.24, -5.43)
 PASS: seated reach for the label and model 4 / height -2
-PASS: close ray 4 / height -2 at (-0.34, 1.24, -4.57)
-PASS: close ray 4 / height -2 at (-0.34, 1.17, -4.51)
-PASS: close ray 4 / height -2 at (0.00, 1.91, -5.43)
+PASS: close ray 4 / height -2 at (-0.28, 1.29, -4.44)
+PASS: close ray 4 / height -2 at (-0.28, 1.22, -4.40)
+PASS: close ray 4 / height -2 at (0.00, 2.24, -5.43)
 PASS: seated reach for the label and model 5 / height -2
-PASS: close ray 5 / height -2 at (-0.19, 1.03, -4.42)
-PASS: close ray 5 / height -2 at (-0.19, 0.96, -4.36)
-PASS: close ray 5 / height -2 at (-0.67, 1.91, -5.43)
+PASS: close ray 5 / height -2 at (-0.16, 1.09, -4.36)
+PASS: close ray 5 / height -2 at (-0.16, 1.02, -4.32)
+PASS: close ray 5 / height -2 at (-0.67, 2.24, -5.43)
 PASS: seated reach for the label and model 0 / height -1
-PASS: close ray 0 / height -1 at (0.18, 1.11, -4.42)
-PASS: close ray 0 / height -1 at (0.18, 1.04, -4.36)
-PASS: close ray 0 / height -1 at (0.67, 2.18, -5.43)
+PASS: close ray 0 / height -1 at (0.15, 1.17, -4.36)
+PASS: close ray 0 / height -1 at (0.15, 1.10, -4.32)
+PASS: close ray 0 / height -1 at (0.67, 2.51, -5.43)
 PASS: seated reach for the label and model 1 / height -1
-PASS: close ray 1 / height -1 at (0.37, 1.29, -4.55)
-PASS: close ray 1 / height -1 at (0.37, 1.22, -4.49)
-PASS: close ray 1 / height -1 at (0.00, 2.18, -5.43)
+PASS: close ray 1 / height -1 at (0.31, 1.34, -4.43)
+PASS: close ray 1 / height -1 at (0.31, 1.27, -4.39)
+PASS: close ray 1 / height -1 at (0.00, 2.51, -5.43)
 PASS: seated reach for the label and model 2 / height -1
-PASS: close ray 2 / height -1 at (0.30, 1.47, -4.68)
-PASS: close ray 2 / height -1 at (0.30, 1.39, -4.61)
-PASS: close ray 2 / height -1 at (-0.67, 2.18, -5.43)
+PASS: close ray 2 / height -1 at (0.25, 1.50, -4.50)
+PASS: close ray 2 / height -1 at (0.25, 1.43, -4.46)
+PASS: close ray 2 / height -1 at (-0.67, 2.51, -5.43)
 PASS: seated reach for the label and model 3 / height -1
-PASS: close ray 3 / height -1 at (-0.01, 1.40, -4.63)
-PASS: close ray 3 / height -1 at (-0.01, 1.33, -4.57)
-PASS: close ray 3 / height -1 at (0.67, 1.99, -5.43)
+PASS: close ray 3 / height -1 at (-0.01, 1.44, -4.47)
+PASS: close ray 3 / height -1 at (-0.01, 1.37, -4.43)
+PASS: close ray 3 / height -1 at (0.67, 2.32, -5.43)
 PASS: seated reach for the label and model 4 / height -1
-PASS: close ray 4 / height -1 at (-0.34, 1.32, -4.57)
-PASS: close ray 4 / height -1 at (-0.34, 1.25, -4.51)
-PASS: close ray 4 / height -1 at (0.00, 1.99, -5.43)
+PASS: close ray 4 / height -1 at (-0.28, 1.37, -4.44)
+PASS: close ray 4 / height -1 at (-0.28, 1.30, -4.40)
+PASS: close ray 4 / height -1 at (0.00, 2.32, -5.43)
 PASS: seated reach for the label and model 5 / height -1
-PASS: close ray 5 / height -1 at (-0.19, 1.11, -4.42)
-PASS: close ray 5 / height -1 at (-0.19, 1.04, -4.36)
-PASS: close ray 5 / height -1 at (-0.67, 1.99, -5.43)
+PASS: close ray 5 / height -1 at (-0.16, 1.17, -4.36)
+PASS: close ray 5 / height -1 at (-0.16, 1.10, -4.32)
+PASS: close ray 5 / height -1 at (-0.67, 2.32, -5.43)
 PASS: seated reach for the label and model 0 / height 0
-PASS: close ray 0 / height 0 at (0.18, 1.19, -4.42)
-PASS: close ray 0 / height 0 at (0.18, 1.12, -4.36)
-PASS: close ray 0 / height 0 at (0.67, 2.26, -5.43)
+PASS: close ray 0 / height 0 at (0.15, 1.25, -4.36)
+PASS: close ray 0 / height 0 at (0.15, 1.18, -4.32)
+PASS: close ray 0 / height 0 at (0.67, 2.59, -5.43)
 PASS: seated reach for the label and model 1 / height 0
-PASS: close ray 1 / height 0 at (0.37, 1.37, -4.55)
-PASS: close ray 1 / height 0 at (0.37, 1.30, -4.49)
-PASS: close ray 1 / height 0 at (0.00, 2.26, -5.43)
+PASS: close ray 1 / height 0 at (0.31, 1.42, -4.43)
+PASS: close ray 1 / height 0 at (0.31, 1.35, -4.39)
+PASS: close ray 1 / height 0 at (0.00, 2.59, -5.43)
 PASS: seated reach for the label and model 2 / height 0
-PASS: close ray 2 / height 0 at (0.30, 1.55, -4.68)
-PASS: close ray 2 / height 0 at (0.30, 1.47, -4.61)
-PASS: close ray 2 / height 0 at (-0.67, 2.26, -5.43)
+PASS: close ray 2 / height 0 at (0.25, 1.58, -4.50)
+PASS: close ray 2 / height 0 at (0.25, 1.51, -4.46)
+PASS: close ray 2 / height 0 at (-0.67, 2.59, -5.43)
 PASS: seated reach for the label and model 3 / height 0
-PASS: close ray 3 / height 0 at (-0.01, 1.48, -4.63)
-PASS: close ray 3 / height 0 at (-0.01, 1.41, -4.57)
-PASS: close ray 3 / height 0 at (0.67, 2.07, -5.43)
+PASS: close ray 3 / height 0 at (-0.01, 1.52, -4.47)
+PASS: close ray 3 / height 0 at (-0.01, 1.45, -4.43)
+PASS: close ray 3 / height 0 at (0.67, 2.40, -5.43)
 PASS: seated reach for the label and model 4 / height 0
-PASS: close ray 4 / height 0 at (-0.34, 1.40, -4.57)
-PASS: close ray 4 / height 0 at (-0.34, 1.33, -4.51)
-PASS: close ray 4 / height 0 at (0.00, 2.07, -5.43)
+PASS: close ray 4 / height 0 at (-0.28, 1.45, -4.44)
+PASS: close ray 4 / height 0 at (-0.28, 1.38, -4.40)
+PASS: close ray 4 / height 0 at (0.00, 2.40, -5.43)
 PASS: seated reach for the label and model 5 / height 0
-PASS: close ray 5 / height 0 at (-0.19, 1.19, -4.42)
-PASS: close ray 5 / height 0 at (-0.19, 1.12, -4.36)
-PASS: close ray 5 / height 0 at (-0.67, 2.07, -5.43)
+PASS: close ray 5 / height 0 at (-0.16, 1.25, -4.36)
+PASS: close ray 5 / height 0 at (-0.16, 1.18, -4.32)
+PASS: close ray 5 / height 0 at (-0.67, 2.40, -5.43)
 PASS: seated reach for the label and model 0 / height 1
-PASS: close ray 0 / height 1 at (0.18, 1.27, -4.42)
-PASS: close ray 0 / height 1 at (0.18, 1.20, -4.36)
-PASS: close ray 0 / height 1 at (0.67, 2.34, -5.43)
+PASS: close ray 0 / height 1 at (0.15, 1.33, -4.36)
+PASS: close ray 0 / height 1 at (0.15, 1.26, -4.32)
+PASS: close ray 0 / height 1 at (0.67, 2.67, -5.43)
 PASS: seated reach for the label and model 1 / height 1
-PASS: close ray 1 / height 1 at (0.37, 1.45, -4.55)
-PASS: close ray 1 / height 1 at (0.37, 1.38, -4.49)
-PASS: close ray 1 / height 1 at (0.00, 2.34, -5.43)
+PASS: close ray 1 / height 1 at (0.31, 1.50, -4.43)
+PASS: close ray 1 / height 1 at (0.31, 1.43, -4.39)
+PASS: close ray 1 / height 1 at (0.00, 2.67, -5.43)
 PASS: seated reach for the label and model 2 / height 1
-PASS: close ray 2 / height 1 at (0.30, 1.63, -4.68)
-PASS: close ray 2 / height 1 at (0.30, 1.55, -4.61)
-PASS: close ray 2 / height 1 at (-0.67, 2.34, -5.43)
+PASS: close ray 2 / height 1 at (0.25, 1.66, -4.50)
+PASS: close ray 2 / height 1 at (0.25, 1.59, -4.46)
+PASS: close ray 2 / height 1 at (-0.67, 2.67, -5.43)
 PASS: seated reach for the label and model 3 / height 1
-PASS: close ray 3 / height 1 at (-0.01, 1.56, -4.63)
-PASS: close ray 3 / height 1 at (-0.01, 1.49, -4.57)
-PASS: close ray 3 / height 1 at (0.67, 2.15, -5.43)
+PASS: close ray 3 / height 1 at (-0.01, 1.60, -4.47)
+PASS: close ray 3 / height 1 at (-0.01, 1.53, -4.43)
+PASS: close ray 3 / height 1 at (0.67, 2.48, -5.43)
 PASS: seated reach for the label and model 4 / height 1
-PASS: close ray 4 / height 1 at (-0.34, 1.48, -4.57)
-PASS: close ray 4 / height 1 at (-0.34, 1.41, -4.51)
-PASS: close ray 4 / height 1 at (0.00, 2.15, -5.43)
+PASS: close ray 4 / height 1 at (-0.28, 1.53, -4.44)
+PASS: close ray 4 / height 1 at (-0.28, 1.46, -4.40)
+PASS: close ray 4 / height 1 at (0.00, 2.48, -5.43)
 PASS: seated reach for the label and model 5 / height 1
-PASS: close ray 5 / height 1 at (-0.19, 1.27, -4.42)
-PASS: close ray 5 / height 1 at (-0.19, 1.20, -4.36)
-PASS: close ray 5 / height 1 at (-0.67, 2.15, -5.43)
+PASS: close ray 5 / height 1 at (-0.16, 1.33, -4.36)
+PASS: close ray 5 / height 1 at (-0.16, 1.26, -4.32)
+PASS: close ray 5 / height 1 at (-0.67, 2.48, -5.43)
 PASS: seated reach for the label and model 0 / height 2
-PASS: close ray 0 / height 2 at (0.18, 1.35, -4.42)
-PASS: close ray 0 / height 2 at (0.18, 1.28, -4.36)
-PASS: close ray 0 / height 2 at (0.67, 2.42, -5.43)
+PASS: close ray 0 / height 2 at (0.15, 1.41, -4.36)
+PASS: close ray 0 / height 2 at (0.15, 1.34, -4.32)
+PASS: close ray 0 / height 2 at (0.67, 2.75, -5.43)
 PASS: seated reach for the label and model 1 / height 2
-PASS: close ray 1 / height 2 at (0.37, 1.53, -4.55)
-PASS: close ray 1 / height 2 at (0.37, 1.46, -4.49)
-PASS: close ray 1 / height 2 at (0.00, 2.42, -5.43)
+PASS: close ray 1 / height 2 at (0.31, 1.58, -4.43)
+PASS: close ray 1 / height 2 at (0.31, 1.51, -4.39)
+PASS: close ray 1 / height 2 at (0.00, 2.75, -5.43)
 PASS: seated reach for the label and model 2 / height 2
-PASS: close ray 2 / height 2 at (0.30, 1.71, -4.68)
-PASS: close ray 2 / height 2 at (0.30, 1.63, -4.61)
-PASS: close ray 2 / height 2 at (-0.67, 2.42, -5.43)
+PASS: close ray 2 / height 2 at (0.25, 1.74, -4.50)
+PASS: close ray 2 / height 2 at (0.25, 1.67, -4.46)
+PASS: close ray 2 / height 2 at (-0.67, 2.75, -5.43)
 PASS: seated reach for the label and model 3 / height 2
-PASS: close ray 3 / height 2 at (-0.01, 1.64, -4.63)
-PASS: close ray 3 / height 2 at (-0.01, 1.57, -4.57)
-PASS: close ray 3 / height 2 at (0.67, 2.23, -5.43)
+PASS: close ray 3 / height 2 at (-0.01, 1.68, -4.47)
+PASS: close ray 3 / height 2 at (-0.01, 1.61, -4.43)
+PASS: close ray 3 / height 2 at (0.67, 2.56, -5.43)
 PASS: seated reach for the label and model 4 / height 2
-PASS: close ray 4 / height 2 at (-0.34, 1.56, -4.57)
-PASS: close ray 4 / height 2 at (-0.34, 1.49, -4.51)
-PASS: close ray 4 / height 2 at (0.00, 2.23, -5.43)
+PASS: close ray 4 / height 2 at (-0.28, 1.61, -4.44)
+PASS: close ray 4 / height 2 at (-0.28, 1.54, -4.40)
+PASS: close ray 4 / height 2 at (0.00, 2.56, -5.43)
 PASS: seated reach for the label and model 5 / height 2
-PASS: close ray 5 / height 2 at (-0.19, 1.35, -4.42)
-PASS: close ray 5 / height 2 at (-0.19, 1.28, -4.36)
-PASS: close ray 5 / height 2 at (-0.67, 2.23, -5.43)
+PASS: close ray 5 / height 2 at (-0.16, 1.41, -4.36)
+PASS: close ray 5 / height 2 at (-0.16, 1.34, -4.32)
+PASS: close ray 5 / height 2 at (-0.67, 2.56, -5.43)
 PASS: safe approach depth for part 21
 PASS: safe approach depth for part 22
 PASS: safe approach depth for part 23
@@ -1744,7 +1845,6 @@ PASS: safe approach depth for part 24
 PASS: safe approach depth for part 25
 PASS: safe approach depth for part 26
 PASS: safe approach depth for part 27
-PASS: safe approach depth for part 28
 PASS: VR practice leads directly to water commissioning
 PASS: anatomical pose without altering tracked contact 7
 PASS: blocked detent rendered on a held release
@@ -1760,6 +1860,9 @@ PASS: one launch with locked VR viewpoint and a visible shower
 PASS: contact map on and pointer off by default
 PASS: no distant trigger or visible beam on a new VR profile
 PASS: grip in the air cannot acquire physical hardware
+PASS: hover in the magnetic zone does not take the lever
+PASS: magnetic grip closes a measured 0.01935673 metre gap without a stroke
+PASS: releasing a magnetised handle without moving is safe
 PASS: free fingertips stop at the main rubber grip
 PASS: approach key never operates the machine
 PASS: only a nearby grip can take the throw bar
@@ -1773,6 +1876,9 @@ PASS: one seated step aligns with STOP
 PASS: a remote click cannot arm the live release
 PASS: a shallow index stroke moves the safety without arming it
 PASS: pressing the safety through its travel arms the main lever
+PASS: a sideways brush inside the assistance zone cannot press the switch
+PASS: a 92 mm offset centres the fingertip without auto-pressing
+PASS: the aligned fingertip can finish a deliberate press on the outer edge
 PASS: a single 70 cm tracking step cannot pass through the window
 PASS: contact pulse is local to the colliding hand
 PASS: no repeated buzzing against a stationary surface
@@ -1938,7 +2044,13 @@ PASS: finger touches part 13
 PASS: close grip acquires part 13
 PASS: moving grip stays in contact with part 13
 PASS: route the cable between shelf and socket by grip
-PASS: trigger does not skip the direct-touch lesson
+PASS: Y on Touch calls the mission tablet
+PASS: holding the secondary button never toggles twice 0
+PASS: the next face button press stows tablet and beam 0
+PASS: B on Touch Plus calls the mission tablet
+PASS: holding the secondary button never toggles twice 1
+PASS: the next face button press stows tablet and beam 1
+PASS: trigger away from the tablet key cannot skip the lesson
 PASS: first step teaches a physical touch
 PASS: empty air cannot finish the lever drill
 PASS: slow squeeze settles the fingers on the practice tool 1
@@ -1953,10 +2065,21 @@ PASS: practice follows actual movement 2
 PASS: finish real practice control 2
 PASS: the practice rack retracts and preserves machine and mission time
 PASS: open comfort settings with physical touch
-PASS: a disabled beam cannot turn itself on
-PASS: touch enables and stores remote control
+PASS: standing offset at step 1
+PASS: standing offset at step 2
+PASS: standing offset at step 3
+PASS: standing offset at step 4
+PASS: standing offset at step 5
+PASS: standing offset at step 6
+PASS: standing offset at step 7
+PASS: standing offset at step 8
+PASS: lowest standing offset persists but does not push a low pickup through the floor
+PASS: one press restores the original tracking height
+PASS: default tablet pointer is live but gripping cannot click it
+PASS: tablet beam enables and stores world rays
 PASS: enabled pointer reaches the settings switch
-PASS: ray can be disabled again with no held-trigger double tap
+PASS: tablet beam stays active when world rays turn off with no double tap
+PASS: closing the tablet hides pointer, dot and physical rails immediately
 PASS: ticket includes a real store purchase
 PASS: two stars when ninety units are exceeded
 PASS: receipt cannot click itself while rising
@@ -2017,8 +2140,20 @@ PASS: close grip acquires part 24
 PASS: shallow pull stays in the socket
 PASS: withdraw straight toward the body to disconnect while still in the glove
 PASS: the tether returns a released plug to its left holder
-PASS: finger touches part 28
-PASS: grip docked tablet 0
+PASS: fixed instruction at the workstation 0
+PASS: wrist and look leave the instruction fixed 0
+PASS: fixed instruction at the workstation 1
+PASS: wrist and look leave the instruction fixed 1
+PASS: fixed instruction at the workstation 4
+PASS: wrist and look leave the instruction fixed 4
+PASS: fixed instruction at the workstation 6
+PASS: wrist and look leave the instruction fixed 6
+PASS: turning 118 degrees and stepping sideways never chases the operator with hints
+PASS: pointing at the globe allows a short approach without a click
+PASS: the lowered globe is reachable from a clear landing
+PASS: calling the tablet at the globe leaves both physical surfaces clear
+PASS: no dock while tablet is shut 0
+PASS: grip called tablet 0
 PASS: finger grip on the tablet casing 0
 PASS: touch a destination on the held tablet 0
 PASS: letting go pins the current tablet 0
@@ -2028,8 +2163,8 @@ PASS: no jump or twist on re-gripping a pinned display 0
 PASS: move and re-pin tablet without closing it 0
 PASS: recall stays on the same page within fingertip reach 0
 PASS: close pinned tablet 0
-PASS: finger touches part 28
-PASS: grip docked tablet 1
+PASS: no dock while tablet is shut 1
+PASS: grip called tablet 1
 PASS: finger grip on the tablet casing 1
 PASS: touch a destination on the held tablet 1
 PASS: letting go pins the current tablet 1
@@ -2040,7 +2175,48 @@ PASS: move and re-pin tablet without closing it 1
 PASS: recall stays on the same page within fingertip reach 1
 PASS: close pinned tablet 1
 PASS: no remote opening of a globe pin
-PASS: direct grip opens the touched island
+PASS: nine centimetres turns the globe by at least 18 degrees with no tap
+PASS: direct grip preselects the touched island
+PASS: button opens the touched island
+PASS: VR entry presents the reachable radar without another key
+PASS: the full VR viewport includes the radar label 0
+PASS: the full VR viewport includes the radar label 1
+PASS: the full VR viewport includes the radar label 2
+PASS: the full VR viewport includes the radar label 3
+PASS: the full VR viewport includes the radar label 4
+PASS: the full VR viewport includes the radar label 5
+PASS: radar leaves room for the opened tablet
+PASS: radar returns to the same reach after the tablet
+PASS: hover five centimetres from a label does not switch sites 0
+PASS: near trigger selects a site without enabling distant beams or changing the city 0
+PASS: no held trigger repeat on adjacent sectors 0
+PASS: hover five centimetres from a label does not switch sites 1
+PASS: near trigger selects a site without enabling distant beams or changing the city 1
+PASS: no held trigger repeat on adjacent sectors 1
+PASS: hover five centimetres from a label does not switch sites 2
+PASS: near trigger selects a site without enabling distant beams or changing the city 2
+PASS: no held trigger repeat on adjacent sectors 2
+PASS: hover five centimetres from a label does not switch sites 3
+PASS: near trigger selects a site without enabling distant beams or changing the city 3
+PASS: no held trigger repeat on adjacent sectors 3
+PASS: hover five centimetres from a label does not switch sites 4
+PASS: near trigger selects a site without enabling distant beams or changing the city 4
+PASS: no held trigger repeat on adjacent sectors 4
+PASS: hover five centimetres from a label does not switch sites 5
+PASS: near trigger selects a site without enabling distant beams or changing the city 5
+PASS: no held trigger repeat on adjacent sectors 5
+PASS: contact assist at 15 mm from label 0
+PASS: sliding across the relief does not rearm the finger 0
+PASS: contact assist at 15 mm from label 1
+PASS: sliding across the relief does not rearm the finger 1
+PASS: contact assist at 15 mm from label 2
+PASS: sliding across the relief does not rearm the finger 2
+PASS: contact assist at 15 mm from label 3
+PASS: sliding across the relief does not rearm the finger 3
+PASS: contact assist at 15 mm from label 4
+PASS: sliding across the relief does not rearm the finger 4
+PASS: contact assist at 15 mm from label 5
+PASS: sliding across the relief does not rearm the finger 5
 PASS: no remote radar hit 0 / 0
 PASS: direct radar name 0 / 0
 PASS: no remote radar hit 0 / 1
@@ -2071,7 +2247,7 @@ PASS: glove slides past the solid exterior of 2
 PASS: glove slides past the solid exterior of 4
 PASS: glove slides past the solid exterior of 7
 PASS: glove slides past the solid exterior of 11
-PASS: glove slides past the solid exterior of 28
+PASS: glove slides past the solid exterior of 23
 PASS: finger touches part 17
 PASS: close grip acquires part 17
 PASS: player may sidestep with a loose part

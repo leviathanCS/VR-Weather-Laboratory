@@ -94,6 +94,10 @@ namespace Tempest
             objective.text=t.Over?(t.Won?t.FinalScore+" bodů   •   "+t.Stars+" / 3 hvězd":"Zkus to znovu"):
                 t.Playground?t.Site(t.Sky.Target)+"   /   Bez časového limitu":t.Free?(career.Started?TabletKey+"   /   Vybrat misi":NextInstruction()):
                 t.Site(t.GoalSite)+"\n"+t.Objective;
+            // At the discharge console the installed monitor is the one
+            // instruction surface. Do not duplicate its text above the view.
+            if(xr&&!paused&&spot==2&&action.enabled&&!t.Over)
+                objective.text=action.text;
             float progress=t.Playground?0:t.Free?done*.2f:t.Won?1:t.Progress;
             progressStrip.rectTransform.sizeDelta=new Vector2(Mathf.Max(1,528*progress),29);
             payment.text=t.Over?(t.Won?"+"+t.Earned+" kr.    "+CompletionNote():TabletKey+"   /   Mapa misí"):

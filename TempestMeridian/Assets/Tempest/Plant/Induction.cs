@@ -101,7 +101,7 @@ namespace Tempest
                 if(training==4 && trial.Strokes==3 && !Held(Pump))FinishIntro(false);
             }
             beacon.gameObject.SetActive(training>0 && training<=3);
-            skip.enabled=training!=0||trial.Practising;
+            skip.enabled=!xr&&(training!=0||trial.Practising);
             if(skip.enabled)skip.text=trial.RepairLesson?"Přeskočit opravu":trial.RadarLesson?"Přeskočit radar":"Přeskočit úvod";
             crosshair.gameObject.SetActive(training==1 && !xr);
             mouseSketch.gameObject.SetActive(!xr && (Calibrating || training==4));

@@ -539,12 +539,12 @@ namespace Tempest
             var rotationAtTable=Eye.transform.rotation;
             float normalFov=Eye.fieldOfView;
             instruments.SetRadarReach(true);
-            Eye.fieldOfView=78;
-            Eye.transform.SetPositionAndRotation(new Vector3(0,1.60f,-4.04f),Quaternion.Euler(25,180,0));
+            Eye.fieldOfView=82;
+            Eye.transform.SetPositionAndRotation(new Vector3(0,1.60f,-4.04f),Quaternion.Euler(20,180,0));
             FitGuide();
-            normal.gameObject.SetActive(false);
+            hud.gameObject.SetActive(false);
             yield return Shot("01-radar-touch");
-            normal.gameObject.SetActive(true);
+            hud.gameObject.SetActive(true);
             instruments.SetRadarReach(false);
             Eye.fieldOfView=normalFov;
             Eye.transform.SetPositionAndRotation(eyeAtTable,rotationAtTable);
@@ -662,9 +662,9 @@ namespace Tempest
             var savedEye=Eye.transform.position;var savedRotation=Eye.transform.rotation;
             var hub=trial.Point(Moisture);
             Eye.transform.position=hub+new Vector3(0,.24f,-.64f);Eye.transform.LookAt(hub);FitGuide();
-            normal.gameObject.SetActive(false);
+            hud.gameObject.SetActive(false);
             yield return Shot("43-humidity");
-            normal.gameObject.SetActive(true);
+            hud.gameObject.SetActive(true);
             Eye.transform.SetPositionAndRotation(savedEye,savedRotation);FitGuide();
             SetLever(Mist,.75f);
             SetLever(Blower,.3f);
@@ -1395,6 +1395,7 @@ namespace Tempest
                         for(int j=1;j<ticks;j++)Send(index,d,aim,trigger,grip,Vector3.Lerp(from,palm.Value,j/(float)ticks),twist);
                     }
                     Vector3 origin=Stand(spot==6?6:spot==5?5:0)+new Vector3(index==0?-.18f:.18f,-.2f,spot==5?-.15f:.15f);
+                    if(paused)origin=Eye.transform.position+hud.rotation*new Vector3(index==0?-.14f:.14f,-.21f,.12f);
                     using(StateEvent.From(d,out var evt))
                     {
                         d["isTracked"].WriteValueIntoEvent(1f,evt);
@@ -1428,7 +1429,7 @@ namespace Tempest
                 career.FixedReach=true;SampleReach(Eye.transform.position+Vector3.forward*.64f,true);
                 Require(Mathf.Abs(career.Reach-.465f)<.001f,"fixed reach ignores new samples");
                 career.FixedReach=false;
-                StartControllerLessons(true);var pt=hud.position;
+                StartControllerLessons(true);var pt=hud.TransformPoint(keys.Find(k=>k.id==201&&Visible(k)).area.center);
                 for(int i=1;i<=10;i++)Send(0,l,pt,i*.1f,0);
                 Send(0,l,pt,0,0);Require(lessonStep==1,"XR trigger lesson");
                 Vector3 HoldPractice()
@@ -1541,7 +1542,7 @@ namespace Tempest
                 Require(page==Region&&chapter==1,"tracked fingertip opens the same mission list");
                 OpenPage(-1);
                 spot=2;
-                Eye.transform.SetPositionAndRotation(Stand(2),Quaternion.identity);FitGuide();GlobeTick(0);
+                Eye.transform.SetPositionAndRotation(Stand(2),Quaternion.identity);FitGuide();GlobeTick(0);Guide();PadFrame();
                 // Check the two rows of lettering from both eyes across the supported heights.
                 for(int side=0;side<2;side++)
                 {
@@ -1560,13 +1561,17 @@ namespace Tempest
                     }
                     Require(clear,"globe label clears the connected coil at all heights, eye "+side);
                     XRController input=side==0?(XRController)l:r;
-                    Vector3 cradle=trial.Point(Pad);
-                    Send(side,input,cradle,0,0,cradle);
-                    Send(side,input,cradle,0,1,cradle);
-                    Require(paused&&padHand==hands[side]&&page==Home&&holdPad,"tracked tablet pickup "+side);
+                    Require(!paused&&!casing.gameObject.activeSelf,"no tablet or hidden touch target below globe "+side);
+                    ToggleTablet();Guide();PadFrame();
+                    Vector3 rail=hud.TransformPoint(new Vector3(side==0?-707:707,-107,16));
+                    Send(side,input,rail,0,0,rail-hud.forward*.125f);
+                    Send(side,input,rail,0,0,rail-hud.forward*.042f);
+                    Send(side,input,rail,0,1,rail-hud.forward*.036f);
+                    Require(paused&&padHand==hands[side]&&page==Home&&holdPad,"tracked tablet rail "+side);
                     Vector3 raised=Stand(2)+new Vector3(side==0?-.18f:.18f,-.21f,.45f);
-                    Send(side,input,cradle,0,1,raised);
-                    Require((hud.position-raised).magnitude<.3f,"tablet follows hand "+side);
+                    Send(side,input,rail,0,1,raised);
+                    Require(Vector3.Distance(hud.position,raised)<hud.lossyScale.x*765&&
+                        Mathf.Sign(hud.InverseTransformPoint(raised).x)==padSide,"tablet follows its full-size rail "+side);
                     Require(Vector3.Distance(hud.TransformPoint(new Vector3(707*padSide,-107,16)),raised)<.065f,
                         "the actual handle stays close to the tracked palm "+side);
                     Vector3 click=hud.TransformPoint(keys.Find(k=>k.id==130&&Visible(k)).area.center);
@@ -1596,8 +1601,10 @@ namespace Tempest
                     Send(1-side,pointer,picture,0,0,picture-gap+hud.forward*.007f);
                     Require(page==2&&recipe==sheet*10+side+2&&padHand==hands[side],"direct touch opens the selected illustration "+side);
                     Send(1-side,pointer,picture,0,0,picture-gap-hud.forward*.066f);
-                    Send(side,input,cradle,0,0,cradle);
-                    Require(!paused&&padHand==null,"return to charging stand "+side);
+                    Send(side,input,rail,0,0,raised);
+                    Require(paused&&padHand==null,"tablet pins after releasing rail "+side);
+                    ToggleTablet();Guide();PadFrame();
+                    Require(!paused&&!casing.gameObject.activeSelf,"tablet closes by button "+side);
                 }
                 Require(!trial.Allowed(Release),"idle station cannot launch weather");
                 void AimWithTouch()
@@ -1734,7 +1741,9 @@ namespace Tempest
                 trial=runningTrial;GlobeTick(0);
                 var frontPin=planet.TransformPoint(globePins[level]*.303f);
                 Send(0,l,frontPin,0,0,frontPin);Send(0,l,frontPin,0,1,frontPin);Send(0,l,frontPin,0,0,frontPin);
-                Require(page==Region&&chapter==level&&paused,"near-hand globe opens mission list");
+                Require(!paused&&pendingIsland==level,"globe selects without opening a screen");
+                ToggleTablet();
+                Require(page==Region&&chapter==level&&paused,"button opens the selected island");
                 Vector3 currentAim=hud.TransformPoint(keys.Find(k=>k.id==40&&Visible(k)).area.center);
                 Send(1,r,currentAim,0,0);Send(1,r,currentAim,1,0);Send(1,r,currentAim,0,0);
                 Require(page==Region&&selectedJob==trial.Job&&trial==runningTrial&&trial.Sim.Applied,"globe preserves the active weather");
@@ -1958,7 +1967,7 @@ namespace Tempest
                 Require(!plotting&&transition==0,"back cancels teleport");
                 approach=Pump;Location(0);
                 Require((trial.Point(Pump)-feet).magnitude<.8f&&closeUp,"direct reach station placement");
-                for(int id=0;id<=Pad;id++)
+                for(int id=0;id<=Wire;id++)
                 {
                     if(id==Socket)continue;
                     int zone=Zone[id];
@@ -1967,7 +1976,7 @@ namespace Tempest
                     {
                         Require(instruments.CloseRadar&&ClearAisle(feet.x,feet.z)&&Mathf.Abs(feet.x)<.01f,
                             "radar approach faces the centre and presents the touch surface");
-                        for(int height=-2;height<=2;height++)
+                        for(int height=Career.MinHeightStep;height<=Career.MaxHeightStep;height++)
                         {
                             career.HeightOffset=height;
                             feet=Stand(zone);approach=id;Location(zone);
@@ -1976,7 +1985,7 @@ namespace Tempest
                             {
                                 var target=instruments.LabelPoint(i);
                                 var shoulder=nearRay+Vector3.right*Mathf.Sign(target.x)*.18f;
-                                Require(Vector3.Distance(shoulder,target)<.68f&&Vector3.Distance(shoulder,instruments.SitePoint(i))<.72f,
+                                Require(Vector3.Distance(shoulder,target)<.56f&&Vector3.Distance(shoulder,instruments.SitePoint(i))<.56f,
                                     "seated reach for the label and model "+i+" / height "+height);
                                 foreach(var p in new[]{instruments.SitePoint(i),target,instruments.BoardPoint(i)})
                                 {

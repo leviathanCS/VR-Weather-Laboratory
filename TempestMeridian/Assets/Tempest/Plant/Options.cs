@@ -8,10 +8,10 @@ namespace Tempest
         string Controls()
         {
             string hand=career.LeftHand?"Pravá":"Levá",turn=career.LeftHand?"Levá":"Pravá";
-            return "Drž úchop a pohni rukou. Ventil otoč zápěstím.\n"+
+            return "Drž úchop a pohni rukou. Další krok je na hodinkách.\n"+
                 hand+" páčka   /   "+(career.Smooth?"chůze":"vychyl vpřed, namiř na zem a pusť")+"\n"+
                 turn+" páčka otáčí. "+(career.LeftHand?"A   Přesun     X":"X   Přesun     A")+"   Ke stroji     B / Y   Tablet\n"+
-                (career.RayControl?"Dotyk prstem nebo paprsek a spoušť.":"Tlačítka zatlač prstem. Paprsek zapneš v Pohodlí a VR.");
+                (career.RayControl?"Paprsek a spoušť fungují i na strojích.":"Tablet ovládej spouští. Stroje ovládej rukou.");
         }
         void MakeOptions()
         {
@@ -98,12 +98,14 @@ namespace Tempest
                 case 83:career.SmallTurns=!career.SmallTurns;break;
                 case 84:case 85:case 86:
                     int previous=career.HeightOffset;
-                    career.HeightOffset=id==85?0:Mathf.Clamp(previous+(id==84?-1:1),-2,2);
+                    career.HeightOffset=id==85?0:Mathf.Clamp(previous+(id==84?-1:1),Career.MinHeightStep,Career.MaxHeightStep);
                     if(xr)
                     {
-                        Vector3 change=Vector3.up*((career.HeightOffset-previous)*.08f);
+                        float applied=FittedOffset(feet.y-heightApplied);
+                        Vector3 change=Vector3.up*(applied-heightApplied);
+                        heightApplied=applied;
                         rig.position+=change;feet+=change;
-                        if(instruments.CloseRadar)instruments.SetRadarReach(true,career.HeightOffset*.08f+reachOffset);
+                        if(instruments.CloseRadar)instruments.SetRadarReach(true,heightApplied+reachOffset);
                         FitGuide();
                     }
                     break;
@@ -132,17 +134,22 @@ namespace Tempest
                     ChangeLabel(211,xr?(career.FixedReach?"Dosah   /   Pevný":"Dosah   /   Auto"):
                         (career.SteadyView?"Otřes   /   Vypnuto":"Otřes   /   Zapnuto"));
                     ChangeLabel(209,career.Vibration==0?"Vibrace   /   Silné":career.Vibration==1?"Vibrace   /   Střední":"Vibrace   /   Vypnuto");
-                    ChangeLabel(212,career.RayControl?"Paprsek   /   Zapnuto":"Paprsek   /   Vypnuto");
+                    ChangeLabel(212,career.RayControl?"Stroje   /   S paprsky":"Stroje   /   Dotyk");
                     ChangeLabel(80,career.Precise?"Přesné zasouvání":"Přichycení dílů");
                     ChangeLabel(81,career.Smooth?"Plynulá chůze":"Teleport na podlahu");
                     ChangeLabel(82,career.LeftHand?"Pohyb pravou páčkou":"Pohyb levou páčkou");
                     ChangeLabel(83,career.SmallTurns?"Otáčení po 15°":"Otáčení po 30°");
-                    ChangeLabel(84,"− 8 cm");ChangeLabel(85,"Srovnat   /   "+career.HeightOffset*8+" cm");ChangeLabel(86,"+ 8 cm");
+                    ChangeLabel(84,career.HeightOffset==Career.MinHeightStep?"Minimum":"− 8 cm");
+                    ChangeLabel(85,"Srovnat   /   "+career.HeightOffset*8+" cm");
+                    ChangeLabel(86,career.HeightOffset==Career.MaxHeightStep?"Maximum":"+ 8 cm");
                     bool reachTip=hands[0].Button==211||hands[1].Button==211;
                     bool beamTip=hands[0].Button==212||hands[1].Button==212;
-                    footer.text=beamTip?(career.RayControl?"Přímý dotyk i ovládání na dálku.":"Jen přímý dotyk. Ke stroji se přibliž tlačítkem "+(career.LeftHand?"X.":"A.")):
+                    bool adjustingHeight=hands[0].Button>=84&&hands[0].Button<=86||hands[1].Button>=84&&hands[1].Button<=86;
+                    footer.text=adjustingHeight?"Výška očí   −48 až +16 cm. Srovnat vrátí výchozí výšku.":beamTip?(career.RayControl?"Paprsky fungují na tabletu i u strojů.":"Paprsky fungují jen na tabletu."):
                         reachTip?(xr?"Auto přizpůsobí výšku a dosah při přiblížení.":"Krátké zatřesení při vypuštění počasí."):
-                        career.Precise?"Díl pusť přesně v modrém kruhu.":"Když se ukáže zelená fajfka, pusť díl.";
+                        hands[0].Button==80||hands[1].Button==80?
+                        (career.Precise?"Díl pusť přesně v modrém kruhu.":"Když se ukáže zelená fajfka, pusť díl."):
+                        xr?"Výška očí   −48 až +16 cm. Srovnat vrátí výchozí výšku.":"";
 
                     return true;
                 default:return false;

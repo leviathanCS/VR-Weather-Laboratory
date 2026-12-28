@@ -35,7 +35,7 @@ namespace Tempest
             Collar=>"Objímka   /   Otoč doprava",Door=>"Zvedni madlo rozvaděče",Cartridge=>"Pojistka",Lead=>"Přívodní kabel",
             Ignition=>"Klíček   /   Otoč doprava",Cut=>"Stáhni vypínač dolů",Cell=>"Baterie",Cool=>"Chladivo",Lamp=>"Zapni svítilnu",Spare=>"Náhradní modul",
             RadarTarget=>"Vyber místo na radaru",Cover=>"Zvedni žlutý kryt",Safety=>"Stiskni pojistku výpusti",StopBar=>"STOP   /   Stáhni dolů",
-            Jumper=>"Kabel cívek",Crate=>"Zvedni víko bedny",Unit=>"Modul",Wire=>"Napájení modulu",Pad=>"Vzít tablet",_=>""};
+            Jumper=>"Kabel cívek",Crate=>"Zvedni víko bedny",Unit=>"Modul",Wire=>"Napájení modulu",_=>""};
         static string Place(int id)=>id switch {
             0=>"Přejdi do vodárny",1=>"Přejdi do laboratoře",2=>"Přejdi do věže",3=>"Přejdi do města",
             4=>"Přejdi k rozvaděči",5=>"Přejdi k radaru",_=>"Přejdi do obchodu"};
@@ -90,10 +90,21 @@ namespace Tempest
             else if(held==Release||held==StopBar)WatchText=t.ReadyToRelease(held)?(held==Release?"Spuštěno":"Zastaveno"):"Táhni dolů";
             else if(held==Gate)WatchText=Mathf.RoundToInt(t.Valve*100)+" %";
             else if(t.Over)WatchText=t.Won?"Splněno":"Konec mise";
+            else if(spot==3)WatchText=career.LeftHand?"X  Zpět do věže":"A  Zpět do věže";
+            else if(spot==2&&pendingIsland>=0)WatchText="B / Y  Mise";
+            else if(t.Next>=0&&Zone[t.Next]!=spot&&(GuideSteps||t.Guided))
+                WatchText=(career.LeftHand?"X  ":"A  ")+Names[Zone[t.Next]];
             else if(t.ShowRepair)WatchText=t.Repair<0?"Opraveno":t.Repair==Ignition?"Start":t.Repair==Cut?"Odpojit":t.Repair==Door?"Otevřít":t.Repair==Lamp?"Svítilna":Short(t.Repair);
             else if(t.RadarLesson||t.Guided&&t.Next==RadarTarget)WatchText=t.Site(t.GoalSite);
+            else if(GuideSteps&&t.Next>=0)
+                WatchText=t.Next switch {
+                    Hose=>"Připoj hadici",Collar=>"Otoč objímku",Gate=>"Otevři ventil",Pump=>"Stlač pumpu",
+                    Heat=>"Teplota",Moisture=>"Vlhkost",Mist=>"Oblačnost",Blower=>"Vítr",Charge=>"Náboj",
+                    Cover=>"Zvedni kryt",Safety=>"Stiskni pojistku",Release=>"Stáhni páku",StopBar=>"Stáhni STOP",
+                    Door=>"Zvedni madlo",Ignition=>"Otoč klíčkem",Cut=>"Vypni proud",Market=>"Obchod",
+                    Crate=>"Otevři bednu",Unit=>"Zasuň modul",Wire=>"Zapoj modul",_=>Short(t.Next)};
             else if(t.Playground)WatchText=t.Site(t.Sky.Target);
-            else if(t.Free)WatchText=career.Started?"Voda":"Vodárna";
+            else if(t.Free)WatchText=career.Started?"B / Y  Mise":"Vodárna";
             else if(t.AwaitingStop)WatchText="STOP";
             else if(t.NeedsTrim)WatchText=t.Advice.Replace("Za chodu   /   ","");
             else if(t.First&&t.Sim.Applied)WatchText="Cíl 90 %";

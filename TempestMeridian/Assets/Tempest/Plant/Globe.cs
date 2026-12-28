@@ -9,8 +9,8 @@ namespace Tempest
     {
         const float WorldRadius=.27f, PinDepth=.295f;
         const int NextGold=0xFFBD32, ClearedMint=0x55EDB4, OpenBlue=0x68D8FC;
-        static readonly Vector3 GlobeOrigin=new Vector3(1.27f,1.87f,-1.42f);
-        static readonly Quaternion ForwardFace=Quaternion.Euler(-7.1f,35.8f,0f);
+        static readonly Vector3 GlobeOrigin=new Vector3(1.43f,1.34f,-1.60f);
+        static readonly Quaternion ForwardFace=Quaternion.Euler(12,30,0);
         static readonly int[] Coast={0x63D7B3,0xC4EBF5,0x8CBFB0,0xFFDE87,0x77BA78,0xB4D976,0xF5C273,0xC68A68,0x97EDFA,0xF49267};
         static readonly int[] Inlands={0x218776,0x78ABBE,0x729B87,0x43A270,0x356348,0x6B9946,0xC88B4C,0x795E54,0xADDBEA,0x9F473B};
         static readonly int[] Relief={0x579D72,0xF3FEFF,0xB8B585,0x8FBF76,0x7EA164,0xB5C668,0xF6DB8F,0xA97E70,0xE2F8FC,0xE16234};
@@ -158,23 +158,29 @@ namespace Tempest
             globeCursor.gameObject.SetActive(false);
 
             Vector3 Y=Vector3.up,Z=Vector3.forward;
-            var basePoint=new Vector3(.12f,-.814f,-.086f);
+            // The globe now stands on its own pedestal. Keep the entire
+            // near hemisphere free, including the space below the equator.
+            var foot=-Y*GlobeOrigin.y;
             var bearing=-Y*.392f;
-            g.Rod(basePoint,basePoint+Y*.136f,.043f,0x536571,false,14);
-            g.Rod(basePoint+Y*.119f,bearing-Y*.052f,.041f,0x203841,false,14);
+            g.Rod(foot,foot+Y*.068f,.239f,0x1A2F3D,false,24);
+            g.Rod(foot+Y*.068f,foot+Y*.099f,.178f,0x536571,false,24);
+            g.Ring(foot+Y*.076f,Y,.18f,.005f,0x70F6DD,true,28);
+            g.Rod(foot+Y*.099f,bearing-Y*.052f,.082f,0x203841,false,16);
+            g.Rod(foot+Y*.135f,foot+Y*.169f,.087f,0xBC8248,false,16);
             g.Rod(bearing-Y*.076f,bearing-Y*.053f,.093f,0xBC8248,false,20);
             g.Rod(bearing-Y*.057f,bearing-Y*.005f,.124f,0x203841,false,24);
             g.Rod(bearing-Y*.015f,bearing,.132f,0x84959A,false,24);
             g.Ring(bearing+Y*.004f,Y,.099f,.006f,0x70F6DD,true,28);
-            // Stationary nameplate faces the operator. Its whole face sits in front
-            // of the bearing, with clearance above the separate tablet cradle.
-            var toward=Quaternion.AngleAxis(35.8f,Y)*-Z;
-            // Allow for the coil and eye separation at the default tower position.
-            var index=toward*.181f-Y*.522f+Vector3.right*.022f;
-            g.Rod(-Y*.466f,index,.024f,0x425969,false,12);
+            var toward=Quaternion.AngleAxis(30,Y)*-Z;
+            // Mount the city name at the upper bearing, inside the same
+            // comfortable glance as the island, not down beside the knees.
+            var index=Y*.449f-toward*.088f;
+            g.Rod(ForwardFace*Y*.376f,index,.018f,0x425969,false,12);
             var label=g.Part("Globe index",index);
-            label.Root.localRotation=Quaternion.Euler(6,35.8f,0);
+            label.Root.localRotation=Quaternion.Euler(-8,30,0);
             label.Box(Vector3.zero,new Vector3(.480f,.139f,.036f),0x405D69);
+            for(int s=-1;s<=1;s+=2)
+                label.Box(new Vector3(.224f*s,0,-.031f),new Vector3(.006f,.078f,.003f),0x70F6DD,true);
             label.Box(-Z*.022f,new Vector3(.464f,.123f,.015f),0x061924,true);
             globeText=label.Label("",-Z*.036f+Y*.026f,.052f,0xF1FAFF);
             globeStatus=label.Label("",-Z*.036f-Y*.028f,.044f,NextGold);
@@ -256,6 +262,20 @@ namespace Tempest
             }
         }
 
+        int pendingIsland=-1;
+        void ClearIsland()
+        {
+            if(pendingIsland<0)return;
+            pendingIsland=globeLabel=-1;
+            hoverUntil=0;
+        }
+        bool AimingAtGlobe(Ray aim)
+        {
+            if(!xr||spot!=2||!globeBase.gameObject.activeSelf||turning!=null)return false;
+            Vector3 offset=GlobeOrigin-aim.origin;
+            float along=Vector3.Dot(aim.direction,offset);
+            return along>0&&along<3.4f&&(offset-aim.direction*along).sqrMagnitude<.106f;
+        }
         int GlobeHand(Hand h)=>h==hands[0]?0:1;
         bool GlobeTarget(Hand h)=>spot==2&&training==0&&!paused&&h.Active&&
             (turning==h||Time.frameCount-pointing[GlobeHand(h)]<=1);
@@ -303,7 +323,7 @@ namespace Tempest
                 || (finger-center).sqrMagnitude<(radius+.044f)*(radius+.044f));
             if(xr&&turning!=h)
             {
-                near=h.Reaches(SurfaceId.Globe,.007f);
+                near=h.Reaches(SurfaceId.Globe,.022f);
                 if(DirectOnly&&!near)return false;
             }
             float projection=Vector3.Dot(ray.direction,center-ray.origin);
@@ -316,7 +336,7 @@ namespace Tempest
             float depth=pin>=0?range-.014f:projection-Mathf.Sqrt(Mathf.Max(0,radius*radius-miss));
             if(turning!=h)
             {
-                // In particular, never steal the charging lead or tablet from a nearer hand.
+                // In particular, never steal the charging lead from a nearer hand.
                 int other=Pick(h,ray,out bool touched,out float dist);
                 if(other>=0 && (touched||(!near&&dist<depth-.02f)))return false;
             }
@@ -350,8 +370,9 @@ namespace Tempest
             }
             // Leave room for the raised mission badge inside the brass cradle.
             zoomTarget=Mathf.Clamp(zoomTarget,.84f,1.16f);
-            if(pressed)
+            if(pressed||turning==null&&near&&h.AcceptContact)
             {
+                h.GripWindow=0;
                 turning=h;handGrab=near;grabbedPin=pin;
                 rotationStart=planetYaw;tiltStart=planetTilt;gearDistance=0;
                 draggingWorld=false;
@@ -363,15 +384,15 @@ namespace Tempest
             Vector3 point=GlobeDragPoint(h,ray,handGrab,center);
             Vector3 delta=Quaternion.Inverse(ForwardFace)*(point-pressPoint);
             float displacement=delta.x*delta.x+delta.y*delta.y;
-            float threshold=handGrab?.048f:xr?.052f:.021f;
+            float threshold=handGrab?.024f:xr?.037f:.021f;
             if(!draggingWorld && displacement>threshold*threshold)
             {
-                draggingWorld=true;
+                draggingWorld=true;ClearIsland();
                 sounds.Play("grab");
             }
             if(draggingWorld)
             {
-                float gain=Mathf.Rad2Deg*1.21f/radius;
+                float gain=Mathf.Rad2Deg*(handGrab?1.55f:1.21f)/radius;
                 if(displacement>0)delta*=Mathf.Max(0,1-threshold/Mathf.Sqrt(displacement));
                 planetYaw=rotationStart-delta.x*gain;
                 planetTilt=Mathf.Clamp(tiltStart+delta.y*gain,-84f,84f);
@@ -388,7 +409,8 @@ namespace Tempest
                 if(!draggingWorld && selected>=0)
                 {
                     h.Pulse(.42f);sounds.Play("press");
-                    PreviewCity(selected);
+                    pendingIsland=selected;globeLabel=-1;refresh=0;
+                    ShowGlobePlace(selected);
                 }
                 else if(draggingWorld)sounds.Play("latch");
                 else if(!career.HideHints)Notify("Vyber ostrov. Tahem otáčej.");
@@ -398,7 +420,7 @@ namespace Tempest
 
         void SetGlobeCourse(int completed)
         {
-            globeTrial=trial;globeRegion=level;
+            ClearIsland();globeTrial=trial;globeRegion=level;
             globeProgress=completed;
             globeFocus=trial.Guided?level:Mathf.Clamp(StoryCity,0,globePins.Length-1);
             turning=null;pointing[0]=pointing[1]=-23;
@@ -429,7 +451,7 @@ namespace Tempest
             int color=complete?ClearedMint:!available?0xBED1DD:i==globeFocus?NextGold:OpenBlue;
             string status=!available?"Zamčeno":complete?"Splněno 5/5":"Mise  "+globeDone[i]+" / 5";
             globeStatus.color=new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,255);
-            globeStatus.text=status;
+            globeStatus.text=pendingIsland==i?TabletKey+"   /   "+(available?"Mise":"Náhled"):status;
         }
 
         void GlobeTick(float dt)
@@ -463,6 +485,8 @@ namespace Tempest
             }
             if(pin>=0)hoverUntil=Time.unscaledTime+.32f;
             else if(available&&!dragging&&Time.unscaledTime<hoverUntil)pin=hoveredPin;
+            if(spot!=2)ClearIsland();
+            if(pin<0&&available&&!dragging)pin=pendingIsland;
             if(pin!=hoveredPin || globeLabel<0)
             {
                 hoveredPin=pin;

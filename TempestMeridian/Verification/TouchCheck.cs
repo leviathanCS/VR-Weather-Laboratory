@@ -80,7 +80,7 @@ namespace Tempest
                 Eye.fieldOfView=73;
                 FitGuide();Draw(.05f);Surfaces.Refresh();
             }
-            void Input(int index,Vector3 p,Quaternion q,float grip=0,float trigger=0,Vector3? aim=null)
+            void Input(int index,Vector3 p,Quaternion q,float grip=0,float trigger=0,Vector3? aim=null,bool secondary=false)
             {
                 XRController d=index==1?(XRController)r:l;
                 using(StateEvent.From(d,out var evt))
@@ -92,6 +92,7 @@ namespace Tempest
                     d["pointerPosition"].WriteValueIntoEvent(rig.InverseTransformPoint(p),evt);
                     var pointer=aim.HasValue?Quaternion.LookRotation(aim.Value-p):q;
                     d["pointerRotation"].WriteValueIntoEvent(Quaternion.Inverse(rig.rotation)*pointer,evt);
+                    d["secondaryButton"].WriteValueIntoEvent(secondary?1f:0f,evt);
                     d["trigger"].WriteValueIntoEvent(trigger,evt);
                     d["grip"].WriteValueIntoEvent(grip,evt);
                     InputState.Change(d,evt);
@@ -130,6 +131,21 @@ namespace Tempest
                 Require(h.Held<0,"grip in the air cannot acquire physical hardware");
                 Pose(distant);
                 Vector3 start=bar+side*.096f+up*.038f-front*.093f;
+                // Squeezing early must catch only the last few centimetres.
+                var helped=start;
+                for(int i=38;i>=0;i--)
+                {
+                    helped=start-front*(i*.004f);
+                    Pose(helped);
+                    if(h.Skin.Gap(Release)<.021f)break;
+                }
+                float offeredGap=h.Skin.Gap(Release);
+                Require(offeredGap>.011f&&offeredGap<=.022f&&h.Held<0,"hover in the magnetic zone does not take the lever");
+                Pose(helped,1);
+                Require(h.Held==Release&&trial.Lever==0&&!trial.Sim.Applied,"magnetic grip closes a measured "+offeredGap+" metre gap without a stroke");
+                Pose(helped);Pose(distant);
+                Require(h.Held<0&&!trial.Sim.Applied,"releasing a magnetised handle without moving is safe");
+                At(2,bar);
                 for(int i=0;i<20;i++)Pose(start-front*(.22f*(19-i)/19f));
                 Trace("free contact");
                 Require(h.Skin.Gap(Release)<.012f&&h.Skin.Overlap<.001f,"free fingertips stop at the main rubber grip");
@@ -180,6 +196,16 @@ namespace Tempest
                 Pose(press+front*.018f);
                 Require(trial.Armed,"pressing the safety through its travel arms the main lever");
                 yield return Shot("76-safety");
+                trial.Armed=false;At(2,cap);
+                for(int i=0;i<8;i++)Draw(.08f);
+                Pose(press+side*.154f+front*.016f);Pose(press+side*.092f+front*.016f);
+                Require(!trial.Armed,"a sideways brush inside the assistance zone cannot press the switch");
+                Pose(press+side*.092f-front*.127f);
+                for(int i=7;i>=0;i--)Pose(press+side*.092f-front*(i*.012f));
+                Require(!trial.Armed&&h.Assist.magnitude>.025f,"a 92 mm offset centres the fingertip without auto-pressing");
+                Pose(press+side*.092f+front*.013f);
+                Require(trial.Armed,"the aligned fingertip can finish a deliberate press on the outer edge");
+                trial.Armed=true;
                 var glass=new Vector3(.9f,1.52f,1.175f);
                 At(2,glass,.58f);
                 Pose(glass-front*.36f);
@@ -212,16 +238,16 @@ namespace Tempest
                     {
                         grip=start+normal*.011f*i;
                         Input(index,grip,wrist);
-                        if(hand.Skin.Gap(TouchId(key))<.003f)break;
+                        if(hand.Skin.Gap(key)<.003f)break;
                     }
-                    var gap=hand.Skin.Gap(TouchId(key));
+                    var gap=hand.Skin.Gap(key);
                     int hit=hand.Skin.Closest;
                     var point=hand.Skin.Tip;
                     if(gap>.01f)Debug.Log($"BLOCK {key} {Surfaces.DebugBodies(hand.Skin)}");
                     Input(index,grip,wrist,1);
                     Input(index,grip,wrist,1);
                     CheckVertices(hand,"grasp "+key);
-                    Debug.Log($"DIRECT {key} contact {gap:F3} hit {hit} err {Vector3.Distance(point,contact):F3} picked {hand.Held} hot {hand.Hot} held gap {hand.Skin.Gap(TouchId(key)):F3} digits {hand.Skin.Fingers} blocked {hand.Skin.Overlap:F4} offset {Vector3.Distance(hand.Skin.Position,grip):F3}");
+                    Debug.Log($"DIRECT {key} contact {gap:F3} hit {hit} err {Vector3.Distance(point,contact):F3} picked {hand.Held} hot {hand.Hot} held gap {hand.Skin.Gap(key):F3} digits {hand.Skin.Fingers} blocked {hand.Skin.Overlap:F4} offset {Vector3.Distance(hand.Skin.Position,grip):F3}");
                     Require(gap<.012f,"finger touches part "+key);
                     if(!Button(key))Require(hand.Near&&hand.Held==key,"close grip acquires part "+key);
                     return grip;
@@ -469,6 +495,29 @@ namespace Tempest
                 var room=Stand(2);
                 At(2,room+front*.60f-up*.235f);
                 hud.gameObject.SetActive(true);
+                // Send actual Touch Y and Touch Plus B input edges. The other
+                // hand can still point, but gripping the air never opens a menu.
+                for(int index=0;index<=1;index++)
+                {
+                    var origin=room+side*(index==0?-.13f:.13f)-up*.17f+front*.09f;
+                    Input(index,origin,Quaternion.identity);
+                    yield return null;
+                    Input(index,origin,Quaternion.identity,secondary:true);
+                    Require(paused&&page==Home&&casing.gameObject.activeSelf,
+                        (index==0?"Y on Touch":"B on Touch Plus")+" calls the mission tablet");
+                    yield return null;
+                    Input(index,origin,Quaternion.identity,secondary:true);
+                    Require(paused,"holding the secondary button never toggles twice "+index);
+                    yield return null;
+                    Input(index,origin,Quaternion.identity);
+                    yield return null;
+                    Input(index,origin,Quaternion.identity,secondary:true);
+                    Require(!paused&&!casing.gameObject.activeSelf&&hands[index].Line.localScale==Vector3.zero,
+                        "the next face button press stows tablet and beam "+index);
+                    yield return null;
+                    Input(index,origin,Quaternion.identity);
+                    if(paused)OpenPage(-1);
+                }
                 OpenPage(0);Guide();PadFrame();
                 Vector3 KeyCentre(int key)=>hud.TransformPoint(keys.Find(k=>k.id==key&&Visible(k)).area.center);
                 void Tap(int key)
@@ -486,9 +535,9 @@ namespace Tempest
                 }
                 StartControllerLessons(true);Guide();PadFrame();
                 var lessonKey=KeyCentre(201);
-                Input(1,lessonKey-hud.forward*.35f,hud.rotation,0,1,lessonKey);
+                Input(1,lessonKey-hud.forward*.35f,hud.rotation,0,1,hud.position);
                 Input(1,lessonKey-hud.forward*.35f,hud.rotation);
-                Require(lessonStep==0,"trigger does not skip the direct-touch lesson");
+                Require(lessonStep==0,"trigger away from the tablet key cannot skip the lesson");
                 Input(0,hud.position-hud.forward*.24f-hud.right*.15f-Vector3.up*.14f,hud.rotation);
                 refresh=0;Guide();
                 yield return Shot("76-lesson");
@@ -548,14 +597,30 @@ namespace Tempest
                 Require(page==7,"open comfort settings with physical touch");
                 if(page!=7)OpenPage(7);
                 Guide();PadFrame();
+                var startRig=rig.position;
+                var baselineY=feet.y;
+                for(int step=1;step<=8;step++)
+                {
+                    Options(84);Draw(frame);
+                    Require(career.HeightOffset==-Mathf.Min(step,6)&&
+                        Mathf.Abs(feet.y-(baselineY-.08f*Mathf.Min(step,6)))<.001f&&
+                        Mathf.Abs((rig.position-startRig).y+.08f*Mathf.Min(step,6))<.001f,
+                        "standing offset at step "+step);
+                }
+                Require(Career.Load(career.Save()).HeightOffset==-6&&FittedOffset(.47f)==0,
+                    "lowest standing offset persists but does not push a low pickup through the floor");
+                yield return Shot("79-height");
+                Options(85);Draw(frame);
+                Require(career.HeightOffset==0&&(rig.position-startRig).sqrMagnitude<.000001f,"one press restores the original tracking height");
                 var aimKey=KeyCentre(212);
                 Input(1,aimKey-hud.forward*.258f-hud.up*.045f+hud.right*.047f,hud.rotation);
                 yield return Shot("76-settings");
+                Input(1,aimKey-hud.forward*.32f,hud.rotation,1,0,aimKey);
+                Require(h.Button==212&&!career.RayControl&&h.Line.localScale.z>.25f,"default tablet pointer is live but gripping cannot click it");
+                Input(1,aimKey-hud.forward*.32f,hud.rotation,0,0,aimKey);
                 Input(1,aimKey-hud.forward*.32f,hud.rotation,0,1,aimKey);
                 Input(1,aimKey-hud.forward*.32f,hud.rotation,0,0,aimKey);
-                Require(!career.RayControl,"a disabled beam cannot turn itself on");
-                Tap(212);
-                Require(career.RayControl&&Career.Load(career.Save()).RayControl,"touch enables and stores remote control");
+                Require(career.RayControl&&Career.Load(career.Save()).RayControl,"tablet beam enables and stores world rays");
                 if(career.RayControl)
                 {
                     aimKey=KeyCentre(212);
@@ -565,10 +630,12 @@ namespace Tempest
                     Input(1,p,hud.rotation,0,1,aimKey);
                     Input(1,p,hud.rotation,0,1,aimKey);
                     Input(1,p,hud.rotation,0,0,aimKey);
-                    Require(!career.RayControl&&h.Line.localScale==Vector3.zero&&!Career.Load(career.Save()).RayControl,
-                        "ray can be disabled again with no held-trigger double tap");
+                    Require(!career.RayControl&&h.Line.localScale.z>.16f&&!Career.Load(career.Save()).RayControl,
+                        "tablet beam stays active when world rays turn off with no double tap");
                 }
                 OpenPage(-1);
+                Require(h.Line.localScale==Vector3.zero&&h.Tip.localScale==Vector3.zero&&!casing.gameObject.activeSelf,
+                    "closing the tablet hides pointer, dot and physical rails immediately");
                 {
                     var beforeTicket=career;
                     var idle=trial;
@@ -776,14 +843,68 @@ namespace Tempest
                     Require(trial.Local(Jumper)==Base(Jumper)&&!trial.Coil,"the tether returns a released plug to its left holder");
                 }
 
-                // From the dock a grip brings the tablet to the same hand.
-                // The other index must still reach a physical key.
+                {
+                    var previousTrial=trial;
+                    foreach(int bay in new[]{0,1,4,6})
+                    {
+                        trial=new RainTrial(false,0,career,0);
+                        trial.SelectSite(0);
+                        messageUntil=0;At(bay,Origin(bay)+1.4f*up,1.98f);
+                        Eye.transform.SetPositionAndRotation(Stand(bay),Quaternion.Euler(6,Back(bay)?180:0,0));
+                        refresh=0;FitGuide();Draw(frame);
+                        if(bay==4){Notify("Zvedni madlo rozvaděče");Guide();}
+                        Require(spot==bay&&(hintCase.gameObject.activeSelf||bay==6&&InStore)&&action.enabled,
+                            "fixed instruction at the workstation "+bay);
+                        var fixedCase=hintCase.position;
+                        var fixedHeading=hud.rotation;
+                        var eyePose=Eye.transform.rotation;
+                        Eye.transform.rotation=Quaternion.Euler(4,119,0)*eyePose;
+                        Guide();
+                        Require(hintCase.position==fixedCase&&fixedHeading==hud.rotation,"wrist and look leave the instruction fixed "+bay);
+                        Eye.transform.rotation=eyePose;
+                        yield return Shot("79-help-"+bay);
+                    }
+                    trial=previousTrial;messageUntil=0;
+                }
+                At(2,GlobeOrigin,1.1f);
+                Eye.transform.SetPositionAndRotation(Stand(2),Quaternion.Euler(7,0,0));
+                refresh=0;Guide();Draw(frame);
+                var stripPosition=hud.position;var stripAngle=hud.rotation;
+                var ringPosition=halos[0].position;
+                Eye.transform.SetPositionAndRotation(Stand(2)+Vector3.right*.3f,Quaternion.Euler(5,118,0));
+                refresh=0;Guide();
+                Require(hud.position==stripPosition&&hud.rotation==stripAngle&&
+                    halos[0].position==ringPosition&&!hintCase.gameObject.activeSelf&&!normal.gameObject.activeSelf,
+                    "turning 118 degrees and stepping sideways never chases the operator with hints");
+                Eye.transform.SetPositionAndRotation(Stand(2),Quaternion.Euler(7,0,0));
+                waitingForMap=true;boardDue=refresh=0;Draw(frame);
+                yield return Shot("79-vr-tower");
+                waitingForMap=false;
+                QuickApproach(h,new Ray(Stand(2),GlobeOrigin-Stand(2)));
+                Require(destination==2&&approachGlobe,"pointing at the globe allows a short approach without a click");
+                transition=0;destination=-1;feet=Stand(2);Location(2);
+                Require(atGlobe&&ClearAisle(feet.x,feet.z)&&Vector3.Distance(feet,GlobeOrigin)-WorldRadius<.535f,
+                    "the lowered globe is reachable from a clear landing");
+                Eye.transform.SetPositionAndRotation(feet,Quaternion.LookRotation(GlobeOrigin+up*.105f-feet));
+                refresh=0;Draw(frame);
+                yield return Shot("79-globe");
+                ToggleTablet();Draw(.05f);
+                Require(paused&&Vector3.Distance(hud.position,GlobeOrigin)>WorldRadius+.025f,
+                    "calling the tablet at the globe leaves both physical surfaces clear");
+                yield return Shot("79-globe-tablet");
+                ToggleTablet();Draw(.05f);
+                // Call the tablet, then reposition it by either rail.
                 for(int sideOnPad=0;sideOnPad<2;sideOnPad++)
                 {
-                    At(2,trial.Point(Pad));
-                    for(int i=0;i<6;i++)Draw(.08f);
-                    var pos=Reach(Pad,trial.Point(Pad),sideOnPad);
-                    Require(paused&&holdPad&&padHand==hands[sideOnPad],"grip docked tablet "+sideOnPad);
+                    At(2,GlobeOrigin,1.04f);
+                    Require(!casing.gameObject.activeInHierarchy,"no dock while tablet is shut "+sideOnPad);
+                    ToggleTablet();refresh=0;Draw(.05f);PadFrame();
+                    var rail=hud.TransformPoint(new Vector3(sideOnPad==0?-707:707,-107,16));
+                    var pos=rail-hud.forward*.036f;
+                    Input(sideOnPad,rail-hud.forward*.125f,hud.rotation);
+                    Input(sideOnPad,rail-hud.forward*.042f,hud.rotation);
+                    Input(sideOnPad,pos,hud.rotation,1);
+                    Require(paused&&holdPad&&padHand==hands[sideOnPad],"grip called tablet "+sideOnPad);
                     if(!paused)continue;
                     var eye=Eye.transform.position;
                     Vector3 home=eye+front*.41f-up*.145f+side*(sideOnPad==0?-.2f:.2f);
@@ -845,11 +966,77 @@ namespace Tempest
                     if(h.Skin.Gap(SurfaceId.Globe)<.003f)break;
                 }
                 Trace("globe");
+                float initialYaw=planetYaw;
+                Input(1,gl,globeWrist,1);
+                var arc=ForwardFace*side*.088f;
+                for(int i=1;i<=9;i++)Input(1,gl+arc*i/9f,globeWrist,1);
+                Input(1,gl+arc,globeWrist);
+                Require(!paused&&turning==null&&pendingIsland<0&&Mathf.Abs(planetYaw-initialYaw)>18f,
+                    "nine centimetres turns the globe by at least 18 degrees with no tap");
+                Input(1,gl-intoWorld*.22f,globeWrist);
+                planetYaw=initialYaw;GlobeTick(.04f);
+                for(int i=11;i>=0;i--)Input(1,gl-intoWorld*(i*.012f),globeWrist);
                 Input(1,gl,globeWrist,1);
                 Input(1,gl,globeWrist);
-                Require(paused&&page==Region&&chapter==0,"direct grip opens the touched island");
+                Require(!paused&&pendingIsland==0,"direct grip preselects the touched island");
+                ToggleTablet();
+                Require(paused&&page==Region&&chapter==0,"button opens the touched island");
                 OpenPage(-1);
 
+                // Enter the rear bay in touch mode with the same automatic
+                // fitting as normal play. The chosen site never changes cities.
+                At(5,instruments.SitePoint(0),.7f);
+                feet=Stand(5);approach=-1;Location(5);
+                Require(instruments.CloseRadar&&closeUp,"VR entry presents the reachable radar without another key");
+                Eye.fieldOfView=82;
+                Eye.transform.SetPositionAndRotation(feet,Quaternion.Euler(20,180,0));refresh=0;Draw(frame);
+                for(int site=0;site<6;site++)
+                {
+                    var screen=Eye.WorldToViewportPoint(instruments.LabelPoint(site));
+                    Require(screen.x>.04f&&screen.x<.96f&&screen.y>.035f&&screen.y<.965f&&screen.z>.10f,
+                        "the full VR viewport includes the radar label "+site);
+                }
+                yield return Shot("79-radar");
+                Vector3 labelBeforeTablet=instruments.LabelPoint(2);
+                ToggleTablet();refresh=0;Draw(.05f);
+                Require(paused&&instruments.CloseRadar&&Vector3.Dot(instruments.SitePoint(0)-hud.position,hud.forward)>.12f,
+                    "radar leaves room for the opened tablet");
+                yield return Shot("79-radar-tablet");
+                ToggleTablet();
+                Require(!paused&&instruments.LabelPoint(2)==labelBeforeTablet,"radar returns to the same reach after the tablet");
+
+                refresh=0;Draw(.05f);
+                int originalCity=level;trial.SelectSite(5);
+                for(int sector=0;sector<6;sector++)
+                {
+                    Vector3 label=instruments.LabelPoint(sector);
+                    Vector3 n=instruments.SurfaceNormal;
+                    var toward=Quaternion.LookRotation(-n);
+                    Input(1,label+n*.39f,toward);
+                    var handAt=label-(h.RawIndex-h.Palm);
+                    Input(1,handAt+n*.124f,toward);
+                    Input(1,handAt+n*.049f,toward);
+                    Require(trial.Sky.Target!=sector,"hover five centimetres from a label does not switch sites "+sector);
+                    Input(1,handAt+n*.049f,toward,0,1,label);
+                    Require(trial.Sky.Target==sector&&level==originalCity&&h.Line.localScale==Vector3.zero,
+                        "near trigger selects a site without enabling distant beams or changing the city "+sector);
+                    var other=instruments.LabelPoint((sector+1)%6);
+                    Input(1,handAt+n*.049f+(other-label),toward,0,1,other);
+                    Require(trial.Sky.Target==sector,"no held trigger repeat on adjacent sectors "+sector);
+                }
+                for(int sector=0;sector<6;sector++)
+                {
+                    Vector3 label=instruments.LabelPoint(sector),n=instruments.SurfaceNormal;
+                    var toward=Quaternion.LookRotation(-n);
+                    Input(1,label+n*.39f,toward);
+                    var handAt=label-(h.RawIndex-h.Palm);
+                    Input(1,handAt+n*.124f,toward);
+                    for(int step=5;step>=1;step--)Input(1,handAt+n*(.015f*step),toward);
+                    Require(trial.Sky.Target==sector,"contact assist at 15 mm from label "+sector);
+                    var sweep=instruments.LabelPoint((sector+1)%6)-label;
+                    for(int i=1;i<=9;i++)Input(1,handAt+n*.015f+sweep*i/9f,toward);
+                    Require(trial.Sky.Target==sector,"sliding across the relief does not rearm the finger "+sector);
+                }
                 // Direct-only selection on both tilted relief positions.
                 for(int layout=0;layout<=1;layout++)
                 {
@@ -889,7 +1076,7 @@ namespace Tempest
 
                 // Replay controller sweeps across machine edges, not just
                 // centred on the correct interactive part.
-                foreach(int id in new[]{Gate,Pump,Moisture,Release,Door,Pad})
+                foreach(int id in new[]{Gate,Pump,Moisture,Release,Door,StopBar})
                 {
                     Vector3 middle=trial.Point(id);
                     int zone=Zone[id];

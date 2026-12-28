@@ -13,6 +13,7 @@ namespace Tempest
         Vector3 landingFeet;
         float landingYaw;
         int approach=-1;
+        bool approachGlobe,atGlobe,wideRadar,radarOverview;
         const int Segments=24;
         readonly Vector3[] curve=new Vector3[Segments+1];
 
@@ -127,10 +128,15 @@ namespace Tempest
                 Travel(Zone[StopBar]);approach=StopBar;
                 return;
             }
+            if(aimHand!=null&&AimingAtGlobe(aim))
+            {
+                Travel(2);approachGlobe=true;return;
+            }
             if(spot==5&&(next==RadarTarget||trial.Free&&next<0&&!waitingForMap))
             {
                 Travel(5);
-                if(!instruments.CloseRadar)approach=RadarTarget;
+                if(!instruments.CloseRadar||Mathf.Abs(feet.x)>.23f||Mathf.Abs(feet.z+4.04f)>.17f)approach=RadarTarget;
+                else wideRadar=true;
                 return;
             }
             if(spot==3){Travel(2);return;}
@@ -153,12 +159,27 @@ namespace Tempest
             Travel(spot);approach=id;
         }
         int approachShop=-1;
+        float heightApplied;
+        // A low pickup already puts the eyes close to the floor. Keep the
+        // saved offset, but never apply it twice or put the player underground.
+        float FittedOffset(float baseline)=>Mathf.Max(.47f-baseline,career.HeightAdjustment);
         void Location(int target)
         {
+            instruments.TabletClearance(false);
             closeUp=false;
+            atGlobe=target==2&&approachGlobe&&!blink;
+            radarOverview=xr&&target==5&&wideRadar;
+            if(xr&&target==5&&!blink&&!wideRadar)approach=RadarTarget;
             if(blink)
             {
                 feet=landingFeet;closeUp=feet.z> -2.64f||feet.z< -3.96f;
+            }
+            else if(atGlobe)
+            {
+                float radius=career.FixedReach||career.Reach<=0?.69f:Mathf.Clamp(career.Reach+.21f,.64f,.74f);
+                feet.x=GlobeOrigin.x-.42f*radius;
+                feet.z=GlobeOrigin.z-.9075f*radius;
+                closeUp=true;
             }
             else if(target==6&&approachShop>=0)
             {
@@ -177,16 +198,11 @@ namespace Tempest
                 closeUp=true;
             }
             FitReach(target,approach);
-            instruments.SetRadarReach(xr&&target==5&&!blink&&approach==RadarTarget,career.HeightOffset*.08f+reachOffset);
-            if(xr)feet.y+=career.HeightOffset*.08f;
-            approach=approachShop=-1;
+            heightApplied=xr?FittedOffset(feet.y):0;
+            feet.y+=heightApplied;
+            instruments.SetRadarReach(xr&&target==5&&!blink&&approach==RadarTarget,heightApplied+reachOffset);
+            approach=approachShop=-1;approachGlobe=wideRadar=false;
         }
-        float ArrivalYaw=>blink?landingYaw:spot==3&&town==2?-32:Back(spot)?180:0;
-        void SyncOrientation()
-        {
-            if(!xr||paused||!aligned||Calibrating||transition>0)return;
-            Vector3 d=hud.position-Eye.transform.position;
-            if(d.sqrMagnitude<.16f||d.sqrMagnitude>2.56f||Vector3.Angle(hud.forward,Eye.transform.forward)>78)FitGuide();
-        }
+        float ArrivalYaw=>blink?landingYaw:atGlobe?25f:spot==3&&town==2?-32:Back(spot)?180:0;
     }
 }

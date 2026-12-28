@@ -15,7 +15,7 @@ namespace Tempest
             {
                 SampleTime=Mathf.Clamp(dt,1f/144,.07f);
                 if(!allowed||value<.29f||WaitRelease||Held>=0)GripWindow=0;
-                else if(!Down&&value>.56f)GripWindow=.155f;
+                else if(!Down&&value>.56f)GripWindow=.185f;
                 else GripWindow=Mathf.Max(0,GripWindow-dt);
             }
             public void TrackPart(Vector3 from,Vector3 to,Quaternion a,Quaternion b)

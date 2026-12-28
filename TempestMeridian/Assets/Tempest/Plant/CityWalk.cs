@@ -18,7 +18,7 @@ namespace Tempest
             for(int i=0;i<slices;i++)feet=city.WalkStep(feet,step);
             float distance=(feet-previous).magnitude;
             if(distance<.00001f)return;
-            float eye=1.58f+(xr?career.HeightOffset*.08f:0);
+            float eye=1.58f+(xr?career.HeightAdjustment:0);
             feet.y=Mathf.MoveTowards(feet.y,eye+city.StreetHeight(feet.z),distance*.45f);
             if(xr)rig.position+=feet-previous;
             else Eye.transform.position=feet;

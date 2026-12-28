@@ -138,7 +138,7 @@ namespace Tempest
             else
             {
                 Begin(true,StoryCity);
-                OpenPage(Home);
+                waitingForMap=true;refresh=0;
             }
             if(xr&&!verification)StartControllerLessons(false);
         }
@@ -178,7 +178,7 @@ namespace Tempest
             city.Restore(trial.Region);
             capturedRegion=-1;boardDue=0;holdPad=false;
             if(!free && job==20)city.Ignite();
-            approach=-1;blink=false;closeUp=false;
+            approach=-1;blink=false;closeUp=approachGlobe=wideRadar=false;
             if(training>0){trial.Nozzle=Rest;trial.Connected=false;trial.Valve=trial.Lock=trial.Sim.Water=0;trial.Strokes=0;}
             ApplyQuality();
             trial.Save=SaveProgress;
@@ -219,7 +219,7 @@ namespace Tempest
             if(training==3 && target!=0)target=0;
             DropAll(target==6&&spot==6&&(OnCounter||trial.AtRest(SalesSample)));padHand=null;paused=false;
             town=target==3 && spot==3?(town+1)%3:0;
-            blink=false;approach=-1;
+            blink=approachGlobe=wideRadar=false;approach=-1;
             destination=target;transition=.30f;
             sounds.Play("travel");
         }
@@ -302,9 +302,15 @@ namespace Tempest
             int room=feet.x< -4?0:feet.x>4?1:2;
             // Keep the current row through small head movements along the corridor.
             bool rear=Eye.transform.forward.z<(Back(spot)?.08f:-.16f);
-            spot=rear?room==0?4:room==1?6:5:room;
-            if(instruments.CloseRadar && (room!=2 || !rear&&feet.z>-3.52f && Eye.transform.forward.z>.5f))
-                instruments.SetRadarReach(false);
+            int newBay=rear?room==0?4:room==1?6:5:room;
+            if(spot!=newBay){spot=newBay;messageUntil=0;refresh=boardDue=0;}
+            if(room!=2||!rear&&feet.z>-3.52f&&Eye.transform.forward.z>.5f)
+            {
+                radarOverview=false;
+                if(instruments.CloseRadar)instruments.SetRadarReach(false);
+            }
+            else if(xr&&spot==5&&!radarOverview&&!instruments.CloseRadar&&Mathf.Abs(feet.x)<1.32f&&feet.z>=-4.12f)
+                instruments.SetRadarReach(true,feet.y-1.6f);
         }
         void Update()
         {
@@ -313,7 +319,7 @@ namespace Tempest
             if(xr&&aligned&&InputSystem.GetDevice<XRHMD>()?.isTracked.isPressed==false)
             { if(!ControllerLessonActive)Pause(true);aligned=false; }
             if(xr && !aligned)Recenter();
-            CheckReceipt();SyncOrientation();
+            CheckReceipt();
             if(transition>0)Transit(dt);
             else if(aligned){UpdateBay(); Poll(dt);}
             if(!paused && aligned)
@@ -348,6 +354,7 @@ namespace Tempest
             ReleaseFeedback(dt);
             hall.Evolution(career.Rank,front.Burst);
             hall.Systems(Eye.transform.position,!trial.Blackout,trial.Blackout,trial.Connected?Mathf.Max(trial.Stroke,sim.Water*.01f):0);
+            instruments.MapPrompt=waitingForMap&&trial.Free&&trial.Next<0;
             instruments.Point(!paused&&spot==5?HoverSite:-1,trial);
             instruments.SafetyStroke=StrokeFor(Safety);
             instruments.Draw(trial,dt,Eye.transform,TorchGrip(),lampHand==hands[1]);
@@ -369,7 +376,7 @@ namespace Tempest
             sounds.Factory(trial.Connected&&sim.Operational,sim.Applied);
             sounds.LocateVortex(weather.TornadoPosition);
             sounds.Tick(dt,city.TramPosition,Mathf.Max(front.Rain,front.WildRain),Mathf.Max(front.Wind,front.WildWind),Mathf.Max(front.Snow,front.WildSnow),front.Sun,front.Thunder,front.Flood,front.Vortex);
-            GlobeTick(dt);Monitor();Guide();
+            GlobeTick(dt);Guide();Monitor();
         }
         void Pause(bool value)
         {

@@ -61,7 +61,13 @@ namespace Tempest
             foreach(var h in hands)
             {
                 if(h.Held>=0){trial?.CancelGrip(h.Held);h.WaitRelease=true;}
+                if(xr)
+                {
+                    if(h.Down||h.Confirm||h.GripInput>.29f)h.WaitRelease=true;
+                    if(h.Line)h.Line.localScale=h.Tip.localScale=Vector3.zero;
+                }
                 h.GripWindow=0;h.RadarReady=h.Near=h.ScreenReady=false;h.ClearFinger();h.Skin.Reset();
+                h.Assist=Vector3.zero;h.RadarSite=-1;h.RadarHeight=0;h.ConfirmEdge=false;
                 h.Held=h.Hot=h.Button=h.Sector=-1;
             }
         }
@@ -83,7 +89,7 @@ namespace Tempest
             {
                 if(k.mKey.wasPressedThisFrame)OpenPage(paused?-1:6);
                 if(k.fKey.wasPressedThisFrame&&!paused)NextClue();
-                if(k.tKey.wasPressedThisFrame)OpenPage(paused?-1:Home);
+                if(k.tKey.wasPressedThisFrame)ToggleTablet();
                 if(k.escapeKey.wasPressedThisFrame || k.hKey.wasPressedThisFrame)Pause(!paused);
                 if(!paused)
                 {
@@ -134,6 +140,7 @@ namespace Tempest
                 if(plotting&&left!=career.LeftHand)CancelArc();
                 if(h.Held>=0){trial.CancelGrip(h.Held);h.WaitRelease=true;}
                 h.GripWindow=0;h.RadarReady=h.Near=h.ScreenReady=false;h.ClearFinger();h.Skin.Reset();
+                h.Assist=Vector3.zero;h.RadarSite=-1;h.RadarHeight=0;h.ConfirmEdge=false;
                 h.Held=h.Hot=h.Button=h.Sector=-1; h.Contact=h.Down=false;return;
             }
             h.Palm=rig.TransformPoint(d.devicePosition.ReadValue());
@@ -146,7 +153,7 @@ namespace Tempest
             var origin=aimPos==null?h.Palm:rig.TransformPoint(aimPos.ReadValue());
             if(ControllerLessonActive){ReadLessonController(h,d,left,new Ray(origin,vector),dt);return;}
             if(d.TryGetChildControl<ButtonControl>("menuButton")?.wasPressedThisFrame==true){OpenPage(paused&&page==0?-1:0);return;}
-            if(d.TryGetChildControl<ButtonControl>("secondaryButton")?.wasPressedThisFrame==true){OpenPage(paused?-1:Home);return;}
+            if(d.TryGetChildControl<ButtonControl>("secondaryButton")?.wasPressedThisFrame==true){ToggleTablet();return;}
             if(d.TryGetChildControl<ButtonControl>("primaryButton")?.wasPressedThisFrame==true)
             {
                 if(left!=career.LeftHand)OpenPage(paused&&page==6?-1:6);
@@ -169,7 +176,6 @@ namespace Tempest
                 if(!h.Turned && Mathf.Abs(stick.x)>.78f)
                 {
                     rig.RotateAround(Eye.transform.position,Vector3.up,Mathf.Sign(stick.x)*(career.SmallTurns?15:30));
-                    FitGuide();
                     h.Turned=true;
                 }
             }
@@ -180,10 +186,11 @@ namespace Tempest
             ReadSkin(h,grip,trigger,dt);
             // At the radar a relaxed grip may stay closed while pointing.
             // Only an index tap or the trigger confirms a destination.
-            h.Confirm=trigger>.55f;
+            h.ConfirmEdge=!h.Confirm&&trigger>.55f;
+            h.Confirm=trigger>(h.Confirm?.29f:.55f);
             bool confirmOnly=!paused && (spot==5 || (spot==6 && h.ShopHover>=ReturnId && shopHand==null)
                 || (spot==2&&h.Hot==Safety&&h.Held<0));
-            float actuation=DirectOnly?grip:confirmOnly?trigger:Mathf.Max(grip,trigger);
+            float actuation=paused?trigger:DirectOnly?grip:confirmOnly?trigger:Mathf.Max(grip,trigger);
             if(h.WaitRelease)
             {
                 if(Mathf.Max(grip,trigger)>.29f)
@@ -209,15 +216,15 @@ namespace Tempest
         int Pick(Hand h,Ray ray,out bool near,out float distance,bool approachOnly=false)
         {
             near=false;distance=3;int id=-1;
-            if(Calibrating || spot==3 || paused)return -1;
+            if(Calibrating || spot==3 || paused || trial.Over)return -1;
             float best=1;
             // Small items may touch the finger pads first. Use a stable point
             // inside the pinch, independent of the animated finger curl on grip.
             var pads=xr&&h.Grip?h.Palm+h.Grip.forward*.087f:h.Palm;
-            for(int i=trial.Over?Pad:0;i<=Pad;i++)
+            for(int i=0;i<=Wire;i++)
             {
                 if(Zone[i]!=spot || i==RadarTarget || i==Socket || i==Hose&&trial.Connected || i==Charge&&!trial.Allowed(i)
-                    || i>=Collar&&!trial.Allowed(i) || i==Pad&&training>0)continue;
+                    || i>=Collar&&!trial.Allowed(i))continue;
                 Vector3 p=trial.Point(i);
                 float diffZ=(h.Palm.z-p.z)*Face(spot).z;
                 bool close=xr && diffZ>=-Depth(i)-.139f && diffZ<=.12f;
@@ -226,7 +233,7 @@ namespace Tempest
                 if(pinch)close=true;
                 if(xr)
                 {
-                    bool surface=h.Reaches(TouchId(i));
+                    bool surface=h.CanGrip(i);
                     close=surface||(!DirectOnly&&close&&h.GripInput>.29f);
                     if(DirectOnly&&!approachOnly&&(!surface||i==Safety))continue;
                 }
@@ -235,7 +242,7 @@ namespace Tempest
                 float d=z*Face(spot).z>.01f?(p.z-ray.origin.z)/z:-1;
                 Vector3 diff=close?(pinch?pads:h.Palm)-p:ray.GetPoint(d)-p;
                 if(!close && (d<=0 || d>4.75f))continue;
-                float r=i switch {Door=>.235f,Crate=>.41f,StopBar=>.17f,Unit=>.21f,Pad=>.19f,Collar=>.21f,_=>.147f};
+                float r=i switch {Door=>.235f,Crate=>.41f,StopBar=>.17f,Unit=>.21f,Collar=>.21f,_=>.147f};
                 float metric=Mathf.Max(Mathf.Abs(diff.x)/(i<Socket?Width[i]:r),Mathf.Abs(diff.y)/(i<Socket?Height[i]:i==Crate?.26f:i==Door?.137f:r));
                 float tolerance=career.Precise?1:close?1.12f:1.07f;
                 metric/=tolerance;
@@ -244,7 +251,7 @@ namespace Tempest
                     if(!close||metric>1.7f)continue;
                     metric=.99f;
                 }
-                if(close)metric+=Mathf.Min(.027f,h.Skin.Gap(TouchId(i)))*12;
+                if(close)metric+=Mathf.Min(.027f,h.Skin.Gap(i))*12;
                 // Keep the active highlight through tiny boundary crossings. Prefer
                 // the nearer part when controls overlap in the same sight line.
                 if(close)metric+=Mathf.Abs(diffZ)*.65f-1.22f;
@@ -355,13 +362,15 @@ namespace Tempest
             distance=.02f;
             if(xr && h.Glove!=null)
             {
-                int finger=instruments.FingerSite(h.RawIndex,out float height);
-                if(height>(instruments.CloseRadar?.18f:.145f) && !down)h.RadarReady=true;
+                int finger=h.RadarSite;
+                if(h.RadarHeight>(instruments.CloseRadar?.208f:.15f)&&!down&&!h.Confirm)h.RadarReady=true;
                 if(finger>=0)
                 {
                     sector=finger;
-                    bool physical=h.Pushes(SurfaceId.Radar+finger,.010f)||h.Pushes(SurfaceId.Radar,.007f);
-                    if(physical && !down && h.RadarReady)
+                    bool nearTrigger=h.ConfirmEdge&&h.GripInput<.43f&&h.RadarClearance<=.055f&&
+                        h.RadarClearance>=-.035f&&(h.Skin.Tip-h.RawIndex).sqrMagnitude<.0064f;
+                    bool physical=h.Pushes(SurfaceId.Radar+finger,.019f)||h.Pushes(SurfaceId.Radar,.012f);
+                    if(nearTrigger||physical&&!down&&!h.Confirm&&h.RadarReady&&h.RadarAdvance)
                     {
                         h.RadarReady=false;
                         contact=true;
@@ -398,6 +407,14 @@ namespace Tempest
         {
             bool pressed=down && !h.Down;
             h.Down=down;
+            if(xr&&paused)
+            {
+                h.Hot=h.Sector=h.ShopHover=-1;
+                // The menu owns the trigger until it closes. No ray here
+                // can hit a machine, even through an empty part of the glass.
+                if(AimTablet(h,ray)&&pressed){h.Pulse(.26f,.038f);sounds.Play("press");Choose(h.Button);}
+                return;
+            }
             if(PracticeMouse(ray,down,pressed))return;
             if(shopHand==h)
             {
@@ -443,8 +460,8 @@ namespace Tempest
             if(paused)return;
             if(h.Sector>=0)return;
             if(TouchBeacon(h,ray,pressed&&!DirectOnly))return;
-            bool arrived=xr&&near&&id>=0&&h.AcceptContact&&h.Reaches(TouchId(id))&&
-                id!=Safety&&id!=Pad&&trial.Allowed(id);
+            bool arrived=xr&&near&&id>=0&&h.AcceptContact&&h.CanGrip(id)&&
+                id!=Safety&&trial.Allowed(id);
             if((pressed||arrived) && id>=0 && FreeForGrip(h,id,near))
             {
                 if(DirectOnly&&(!near||h.GripInput<.48f||id==Safety))return;
@@ -458,12 +475,8 @@ namespace Tempest
                 if(Button(id))
                 {
                     if(xr&&id==Safety&&!h.Confirm)return;
-                    if(id==Pad){OpenPage(Home);if(xr&&paused&&near)TakeTablet(h,true);}
-                    else
-                    {
-                        trial.Press(id);
-                        if(id==Lamp)lampHand=h;
-                    }
+                    trial.Press(id);
+                    if(id==Lamp)lampHand=h;
                     refresh=0;messageUntil=0;h.Pulse(.42f);return;
                 }
                 if(Portable(id)&&trial.Moving>=0&&trial.Moving!=id)return;

@@ -33,6 +33,6 @@ mkdir -p "$project/Builds/Captures"
 rsync -a Builds/Captures/ "$project/Builds/Captures/"
 if [[ "$capture" == "-recordLever" ]]; then
     swift -suppress-warnings "$project/Verification/ReleasePreview.swift" \
-        "$work/Builds/LeverCheck" "$work/Builds/78-vypust.mp4"
-    cp "$work/Builds/78-vypust.mp4" "$project/Builds/Captures/"
+        "$work/Builds/LeverCheck" "$work/Builds/79-vypust.mp4"
+    cp "$work/Builds/79-vypust.mp4" "$project/Builds/Captures/"
 fi
